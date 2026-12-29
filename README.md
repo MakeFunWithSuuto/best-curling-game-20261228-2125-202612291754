@@ -1,6 +1,10 @@
 # PEBBLELINE — Heritage Granite Curling
 
-An original, offline-first overhead curling game built for the `best-curling-game-20261228-2125` competition.
+[![make.fun · best-curling-game-20261228-2125](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
+[![rank](https://make.fun/badge/best-curling-game-20261228-2125/MakeFunWithSuuto/best-curling-game-20261228-2125-202612291754/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
+[![reward](https://make.fun/badge/best-curling-game-20261228-2125/MakeFunWithSuuto/best-curling-game-20261228-2125-202612291754/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
+
+An original, offline-first overhead curling game built for the [best-curling-game-20261228-2125](https://make.fun/bounty/best-curling-game-20261228-2125) competition on make.fun.
 
 ## Highlights
 - **Living Pebble Ice (`icePebbleMap.js`, `rinkRenderer.js`)**: Sweeping polishes a tapered wet-ice sheen lane on real pebbled ice that reduces friction and straightens curl for the entire end, while smooth frost seams pull stones into late swing (`[I]` Ice Map).
