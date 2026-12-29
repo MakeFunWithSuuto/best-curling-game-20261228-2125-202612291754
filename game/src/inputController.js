@@ -136,6 +136,8 @@ export class InputController {
 
       if (e.code === 'KeyC') {
         c.toggleCameraMode();
+      } else if (e.code === 'KeyI') {
+        c.toggleIceMap();
       } else if (e.code === 'KeyM') {
         c.toggleMute();
       } else if (c.phase === 'aim' && c.isHumanActive()) {

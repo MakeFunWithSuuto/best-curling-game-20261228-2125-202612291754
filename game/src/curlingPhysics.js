@@ -23,6 +23,8 @@ export function createStone({ id, team, x, y, vx = 0, vy = 0, spin = 0, thrownIn
     touchedOther: false,
     thrownIndex,
     trail: [],
+    lastGlideX: x,
+    lastGlideY: y,
     impactFlash: 0,
   };
 }
@@ -113,8 +115,8 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
       liveCurlMod *
       lateCurlWeight;
 
-    // Subtle directional sweeping steer (holding line vs carving curl)
-    const directionalSteer = sweepHeat * sweepBias * 0.065;
+    // Directional sweeping steer (inside/outside sweeper visibly holds line or carves curl)
+    const directionalSteer = sweepHeat * sweepBias * 0.14;
 
     s.vx = ux * newSpd + perpX * (curlAccel + directionalSteer) * dt;
     s.vy = uy * newSpd + perpY * (curlAccel + directionalSteer) * dt;
@@ -128,17 +130,20 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
       s.hogCleared = true;
     }
 
-    // Record stone trail point every ~18cm
+    // Record stone trail point every ~14cm
     const lastPt = s.trail[s.trail.length - 1];
-    if (!lastPt || Math.hypot(s.x - lastPt.x, s.y - lastPt.y) > 0.18) {
+    if (!lastPt || Math.hypot(s.x - lastPt.x, s.y - lastPt.y) > 0.14) {
       s.trail.push({ x: s.x, y: s.y, swept: sweepHeat });
-      if (s.trail.length > 90) s.trail.shift();
+      if (s.trail.length > 110) s.trail.shift();
     }
 
-    if (pebbleMap && Math.hypot(s.x - prevX, s.y - prevY) > 0.005) {
-      // Sparse glide recording
-      if (Math.random() < 0.25) {
-        pebbleMap.recordStoneGlide(prevX, prevY, s.x, s.y, s.team, sweepHeat);
+    // Continuous deterministic hairline runner tracks (zero random polka-dot gaps)
+    if (pebbleMap && s.lastGlideX !== undefined) {
+      const glideStep = Math.hypot(s.x - s.lastGlideX, s.y - s.lastGlideY);
+      if (glideStep >= 0.14) {
+        pebbleMap.recordStoneGlide(s.lastGlideX, s.lastGlideY, s.x, s.y, s.team, sweepHeat);
+        s.lastGlideX = s.x;
+        s.lastGlideY = s.y;
       }
     }
 
@@ -263,7 +268,10 @@ export function simulateShotPreview({
   }
 
   const points = [{ x: simStone.x, y: simStone.y }];
+  const rollPoints = [];
+  const targetPoints = [];
   let firstHit = null;
+  let postHitSteps = 0;
   const maxSteps = 2200;
   const dt = 1 / 60;
 
@@ -273,32 +281,66 @@ export function simulateShotPreview({
         ? { targetStoneId: -1, intensity: sweepLevel, lateralBias: 0 }
         : null;
     const ev = stepCurlingPhysics(clones, pebbleMap, venue, sweepState, dt);
-    if (step % 4 === 0 && simStone.active) {
-      points.push({ x: simStone.x, y: simStone.y });
+
+    if (!firstHit) {
+      if (step % 3 === 0 && simStone.active) {
+        points.push({ x: simStone.x, y: simStone.y });
+      }
+      if (ev.collisions.length > 0) {
+        const hit = ev.collisions[0];
+        const targetId = hit.stoneA === -1 ? hit.stoneB : hit.stoneA;
+        const targetStone = clones.find((c) => c.id === targetId);
+        firstHit = {
+          x: hit.x,
+          y: hit.y,
+          speed: hit.speed,
+          targetId,
+          targetStartX: targetStone ? targetStone.x : hit.x,
+          targetStartY: targetStone ? targetStone.y : hit.y,
+        };
+        rollPoints.push({ x: simStone.x, y: simStone.y });
+        if (targetStone) targetPoints.push({ x: targetStone.x, y: targetStone.y });
+      }
+    } else {
+      postHitSteps++;
+      if (postHitSteps % 3 === 0) {
+        if (simStone.active) rollPoints.push({ x: simStone.x, y: simStone.y });
+        const targetStone = clones.find((c) => c.id === firstHit.targetId);
+        if (targetStone && targetStone.active) {
+          targetPoints.push({ x: targetStone.x, y: targetStone.y });
+        }
+      }
+      if (postHitSteps >= 36) break;
     }
-    if (!firstHit && ev.collisions.length > 0) {
-      const hit = ev.collisions[0];
-      firstHit = {
-        x: hit.x,
-        y: hit.y,
-        speed: hit.speed,
-        targetId: hit.stoneA === -1 ? hit.stoneB : hit.stoneA,
-      };
-      // Continue briefly after hit so hit-and-roll direction is hinted
-      if (points.length > 4) break;
-    }
+
     if (!ev.anyMoving) break;
   }
 
-  if (simStone.active) {
+  if (!firstHit && simStone.active) {
     points.push({ x: simStone.x, y: simStone.y });
   }
 
   return {
     points,
+    rollPoints,
+    targetPoints,
     endX: simStone.x,
     endY: simStone.y,
     inPlay: simStone.active && simStone.hogCleared,
     firstHit,
+  };
+}
+
+// Compute both natural (unswept) and hard-swept physics paths so sweeping's line-straightening
+// & extra carry are visibly demonstrated before delivery.
+export function simulateDualShotPreview(args) {
+  const natural = simulateShotPreview({ ...args, sweepLevel: 0 });
+  const swept = simulateShotPreview({ ...args, sweepLevel: 0.9 });
+  return {
+    ...natural,
+    sweptPoints: swept.points,
+    sweptEndX: swept.endX,
+    sweptEndY: swept.endY,
+    sweptInPlay: swept.inPlay,
   };
 }

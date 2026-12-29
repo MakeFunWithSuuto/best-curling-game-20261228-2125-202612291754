@@ -15,7 +15,7 @@ import {
   weightFactorToSpeed,
   computeDeliveryVelocity,
   stepCurlingPhysics,
-  simulateShotPreview,
+  simulateDualShotPreview,
   speedOf,
 } from './curlingPhysics.js';
 import { SweepingController } from './sweepingMechanics.js';
@@ -74,16 +74,17 @@ export class MatchController {
     this.menuTab = 'quick';
     this.canResume = false;
     this.cameraMode = 'full'; // 'full' | 'house'
+    this.showIceMap = false;
     this.statusMessage = '';
 
     this.aim = {
       broomX: SHEET.teeX,
-      broomY: -0.68,
+      broomY: -0.76,
       hackY: 0,
       turnDir: 1,
-      weightFactor: 0.355,
+      weightFactor: 0.35,
       charging: false,
-      chargeWeight: 0.355,
+      chargeWeight: 0.35,
       chargeDir: 1,
       chargeElapsed: 0,
     };
@@ -335,6 +336,11 @@ export class MatchController {
     this.audio.playUiTick();
   }
 
+  toggleIceMap() {
+    this.showIceMap = !this.showIceMap;
+    this.audio.playUiTick();
+  }
+
   toggleMute() {
     this.audio.toggleMute();
   }
@@ -353,6 +359,9 @@ export class MatchController {
     switch (hit.id) {
       case 'toggleCamera':
         this.toggleCameraMode();
+        break;
+      case 'toggleIceMap':
+        this.toggleIceMap();
         break;
       case 'toggleMute':
         this.toggleMute();
@@ -505,7 +514,7 @@ export class MatchController {
 
     if (this.phase === 'aim' && this.previewDirty && !this.overlay) {
       const speed = weightFactorToSpeed(this.aim.weightFactor, this.venue ? this.venue.muScale : 1.0);
-      this.preview = simulateShotPreview({
+      this.preview = simulateDualShotPreview({
         broomX: this.aim.broomX,
         broomY: this.aim.broomY,
         speed,
@@ -514,7 +523,6 @@ export class MatchController {
         existingStones: this.stones,
         pebbleMap: this.pebbleMap,
         venue: this.venue,
-        sweepLevel: 0,
       });
       this.previewDirty = false;
     }
@@ -613,9 +621,10 @@ export class MatchController {
     this.rinkRenderer.drawRink(ctx, view, width, height, this.venue, this.pebbleMap, {
       fgzActive: this.mode !== 'clinic' && this.phase !== 'endSummary' && this.phase !== 'matchOver' && this.shotInEnd <= 5,
       shotInEnd: this.shotInEnd,
+      showIceMap: this.showIceMap,
     });
 
-    // 2. Aim broom & physics-matched curl trajectory preview
+    // 2. Aim broom & physics-matched dual curl trajectory preview
     if (this.phase === 'aim' && this.isHumanActive() && !this.overlay) {
       this.stoneVisuals.drawAimAndPreview(ctx, view, this.aim, this.preview, this.currentTeam);
     }
@@ -623,14 +632,18 @@ export class MatchController {
     // 3. Granite stones & live slide ribbons
     this.stoneVisuals.drawStones(ctx, view, this.stones, this.activeStoneId, this.houseResult);
 
-    // 4. Precision brass caliper measurement when end completes or close measure
-    if (this.phase === 'endSummary' || this.overlay === 'endSummary' || (this.houseResult && this.houseResult.measureCall)) {
+    // 4. Precision brass caliper measurement when end completes or stationary close measure
+    if (
+      this.phase === 'endSummary' ||
+      this.overlay === 'endSummary' ||
+      (this.phase !== 'sliding' && this.houseResult && this.houseResult.measureCall)
+    ) {
       this.rinkRenderer.drawMeasureCalipers(ctx, view, this.houseResult);
     }
 
-    // 5. Two animated top-down sweepers & broom glare
+    // 5. Two animated top-down sweepers with stone collision avoidance
     if (this.phase === 'sliding' && activeStone) {
-      this.stoneVisuals.drawSweepers(ctx, view, activeStone, this.sweep);
+      this.stoneVisuals.drawSweepers(ctx, view, activeStone, this.stones, this.sweep);
     }
 
     // 6. Frost spray & collision impact shockwaves
@@ -643,6 +656,7 @@ export class MatchController {
       mode: this.mode,
       twoPlayer: this.twoPlayer,
       venueIndex: this.venueIndex,
+      venueCount: CLUB_VENUES.length,
       clinicIndex: this.clinicIndex,
       clinicPuzzle: this.clinicPuzzle,
       clinicPassed: this.clinicPassed,
@@ -664,6 +678,7 @@ export class MatchController {
       menuTab: this.menuTab,
       canResume: this.canResume,
       cameraMode: this.cameraMode,
+      showIceMap: this.showIceMap,
       muted: this.audio.muted,
       isHumanActive: this.isHumanActive(),
       aim: this.aim,

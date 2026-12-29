@@ -26,26 +26,26 @@ export const TEAM_INFO = {
 };
 
 // Sheet coordinate system in meters (tactical overhead proportion).
-// Horizontal sheet: x runs left (delivery hack = 1.3) to right (far backboard = 21.4).
-// y runs top (-2.60) to bottom (+2.60), with center line at y = 0.
-// Proportions maximize stone, house, and brush-trail readability from above:
-// sheet width = 5.20m, 12-foot house diameter = 3.90m (75% of sheet width).
+// Horizontal sheet: x runs left (delivery hack = 1.05) to right (far backboard = 17.8).
+// y runs top (-2.90) to bottom (+2.90), with center line at y = 0.
+// Proportions fill ~70% of viewport height so stones (~30px dia), rings, and brush trails pop at 768x480:
+// sheet width = 5.80m, 12-foot house diameter = 4.36m (75% of sheet width).
 export const SHEET = {
-  length: 21.4,
-  width: 5.20,
-  halfWidth: 2.60,
-  hackX: 1.3,
-  nearHogX: 5.0,
-  farHogX: 12.6,
-  teeX: 17.6,
-  backLineX: 19.65,
-  farBoardX: 20.9,
-  stoneRadius: 0.17,
+  length: 17.8,
+  width: 5.80,
+  halfWidth: 2.90,
+  hackX: 1.05,
+  nearHogX: 3.95,
+  farHogX: 10.25,
+  teeX: 14.35,
+  backLineX: 16.55,
+  farBoardX: 17.45,
+  stoneRadius: 0.215,
   houseRadii: {
-    twelve: 1.95,
-    eight: 1.30,
-    four: 0.65,
-    button: 0.19,
+    twelve: 2.18,
+    eight: 1.45,
+    four: 0.73,
+    button: 0.22,
   },
 };
 
@@ -55,30 +55,29 @@ export const PHYSICS = {
   gravity: 9.81,
   minSpeed: 0.03,
   maxSpeed: 12.0,
-  minDeliverySpeed: 4.30,
-  maxDeliverySpeed: 8.10,
+  minDeliverySpeed: 3.85,
+  maxDeliverySpeed: 7.45,
   restitution: 0.91,
   stoneFrictionOnHit: 0.08,
-  curlBaseCoeff: 0.105,
-  curlLowSpeedBoost: 0.28,
+  curlBaseCoeff: 0.118,
+  curlLowSpeedBoost: 0.30,
   spinDecay: 0.055,
   defaultSpinRate: 2.6,
-  sweepMuReductionMax: 0.24,
-  sweepCurlReductionMax: 0.68,
-  trailMuReduction: 0.13,
-  trailCurlReduction: 0.34,
+  sweepMuReductionMax: 0.27,
+  sweepCurlReductionMax: 0.70,
+  trailMuReduction: 0.14,
+  trailCurlReduction: 0.36,
   frostMuIncrease: 0.14,
-  frostCurlIncrease: 0.38,
+  frostCurlIncrease: 0.40,
 };
 
 // Weight reference presets mapped directly to physics delivery speeds.
-// Each preset's landing point is computed accurately for the active venue ice.
 export const WEIGHT_PRESETS = [
-  { id: 'guard', label: 'GUARD', zone: 'FGZ', speedFactor: 0.19, hogTime: '15.8s' },
-  { id: 'draw', label: 'DRAW', zone: 'TOP 8ft', speedFactor: 0.30, hogTime: '14.8s' },
-  { id: 'tee', label: 'TEE', zone: 'BUTTON', speedFactor: 0.355, hogTime: '14.3s' },
-  { id: 'hack', label: 'HACK', zone: 'BACK 12ft', speedFactor: 0.405, hogTime: '13.2s' },
-  { id: 'hit', label: 'TAKEOUT', zone: 'CONTROL', speedFactor: 0.68, hogTime: '10.6s' },
+  { id: 'guard', label: 'GUARD', zone: 'FGZ', speedFactor: 0.20, hogTime: '15.8s' },
+  { id: 'draw', label: 'DRAW', zone: 'TOP 8ft', speedFactor: 0.28, hogTime: '14.8s' },
+  { id: 'tee', label: 'TEE', zone: 'BUTTON', speedFactor: 0.35, hogTime: '14.3s' },
+  { id: 'hack', label: 'HACK', zone: 'BACK 12ft', speedFactor: 0.42, hogTime: '13.2s' },
+  { id: 'hit', label: 'TAKEOUT', zone: 'CONTROL', speedFactor: 0.70, hogTime: '10.6s' },
   { id: 'peel', label: 'PEEL', zone: 'POWER', speedFactor: 0.94, hogTime: '8.7s' },
 ];
 

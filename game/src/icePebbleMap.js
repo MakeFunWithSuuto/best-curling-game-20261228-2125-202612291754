@@ -55,25 +55,25 @@ export class IcePebbleMap {
         const grain = Math.sin(x * 1.9 + y * 3.1) * 0.04 + Math.cos(x * 0.7 - y * 2.3) * 0.04;
 
         if (pattern === 'wings') {
-          const wingDist = Math.max(0, Math.abs(y) - 1.05) / 1.55;
+          const wingDist = Math.max(0, Math.abs(y) - 1.20) / 1.70;
           f += wingDist * 0.52 + (x > SHEET.farHogX ? 0.08 : 0);
         } else if (pattern === 'center-patch') {
-          const dx = (x - 14.5) / 3.0;
-          const dy = y / 1.1;
+          const dx = (x - (SHEET.farHogX + 1.6)) / 2.6;
+          const dy = y / 1.25;
           const patch = Math.exp(-(dx * dx + dy * dy));
-          f += patch * 0.62 + Math.max(0, Math.abs(y) - 1.35) * 0.22;
+          f += patch * 0.62 + Math.max(0, Math.abs(y) - 1.50) * 0.22;
         } else if (pattern === 'late-house') {
-          const houseBand = clamp((x - 15.2) / 3.8, 0, 1);
+          const houseBand = clamp((x - (SHEET.teeX - 2.1)) / 3.4, 0, 1);
           f += houseBand * 0.44 * (0.5 + 0.5 * Math.abs(y) / SHEET.halfWidth);
         } else if (pattern === 'diagonal') {
-          const diag = Math.abs((y / SHEET.halfWidth) - ((x - 11.0) / 8.5) * 0.65);
+          const diag = Math.abs((y / SHEET.halfWidth) - ((x - 9.2) / 7.2) * 0.65);
           f += Math.exp(-diag * diag * 4.5) * 0.56;
         } else if (pattern === 'guard-belt') {
-          const belt = Math.exp(-Math.pow((x - 14.2) / 1.7, 2));
+          const belt = Math.exp(-Math.pow((x - (SHEET.farHogX + 1.4)) / 1.5, 2));
           f += belt * 0.60;
         } else {
           const wing = Math.pow(Math.abs(y) / SHEET.halfWidth, 2) * 0.36;
-          const far = clamp((x - 16.5) / 3.0, 0, 1) * 0.22;
+          const far = clamp((x - (SHEET.teeX - 1.0)) / 2.6, 0, 1) * 0.22;
           f += wing + far;
         }
 
@@ -134,21 +134,29 @@ export class IcePebbleMap {
       x1,
       y1,
       intensity: clamped,
-      width: 0.26 + clamped * 0.14,
+      width: 0.34 + clamped * 0.18,
       team,
       shotId: this.shotAge,
       phase: this.brushStrokes.length,
     });
-    if (this.brushStrokes.length > 420) {
+    if (this.brushStrokes.length > 520) {
       this.brushStrokes.shift();
     }
   }
 
   recordStoneGlide(x0, y0, x1, y1, team, sweptIntensity) {
     const { idx } = this.worldToCell(x1, y1);
-    this.wear[idx] = clamp(this.wear[idx] + 0.035, 0, 1);
-    this.glideTracks.push({ x0, y0, x1, y1, team, swept: sweptIntensity });
-    if (this.glideTracks.length > 520) {
+    this.wear[idx] = clamp(this.wear[idx] + 0.04, 0, 1);
+    this.glideTracks.push({
+      x0,
+      y0,
+      x1,
+      y1,
+      team,
+      swept: sweptIntensity,
+      shotId: this.shotAge,
+    });
+    if (this.glideTracks.length > 900) {
       this.glideTracks.shift();
     }
   }
