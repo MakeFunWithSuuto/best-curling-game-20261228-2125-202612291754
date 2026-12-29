@@ -1,12 +1,11 @@
 // Living Pebble Ice model: tracks pebble polish (brush trails), frost seams,
-// stone wear tracks, and live surface friction/curl modifiers across the entire sheet.
-// Sweeping visibly polishes a glossy track on the ice that persists through the end
-// and genuinely changes the speed and curl of subsequent stones crossing that path.
+// stone wear tracks, and live surface friction/curl modifiers across the sheet.
+// Stores continuous per-shot ribbons for smooth wet-ice rendering without joint artifacts.
 
 import { SHEET, PHYSICS } from './rinkConfig.js';
 
 export const PEBBLE_GRID_X = 124;
-export const PEBBLE_GRID_Y = 26;
+export const PEBBLE_GRID_Y = 28;
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -15,16 +14,13 @@ function clamp(v, lo, hi) {
 export class IcePebbleMap {
   constructor() {
     const count = PEBBLE_GRID_X * PEBBLE_GRID_Y;
-    // polish: 0..1 (increased by sweeping, lowers friction & reduces curl)
     this.polish = new Float32Array(count);
-    // frost: 0..1 (natural frost patches + gradual late-end frost creep; raises friction & curl)
     this.frost = new Float32Array(count);
-    // wear: 0..1 (stone running-band tracks carved during the end)
     this.wear = new Float32Array(count);
-    // Brush trail strokes for crisp rendering: { x0, y0, x1, y1, intensity, width, team, age }
-    this.brushStrokes = [];
-    // Stone glide tracks for subtle frosted runner arcs
-    this.glideTracks = [];
+    // Continuous brush ribbons grouped by shot: [{ shotId, team, points: [{x, y, intensity, width}] }]
+    this.brushRibbons = [];
+    // Continuous hairline stone runner ribbons: [{ shotId, team, points: [{x, y, swept}] }]
+    this.glideRibbons = [];
     this.shotAge = 0;
     this.venuePattern = 'wings';
     this.endNumber = 1;
@@ -36,44 +32,42 @@ export class IcePebbleMap {
     this.shotAge = 0;
     this.polish.fill(0);
     this.wear.fill(0);
-    this.brushStrokes.length = 0;
-    this.glideTracks.length = 0;
+    this.brushRibbons.length = 0;
+    this.glideRibbons.length = 0;
     this.seedFrostPattern(venuePattern, endNumber);
   }
 
   seedFrostPattern(pattern, endNumber) {
     const endCreep = Math.min(0.28, (endNumber - 1) * 0.045);
     for (let gy = 0; gy < PEBBLE_GRID_Y; gy++) {
-      const ny = (gy + 0.5) / PEBBLE_GRID_Y; // 0..1
+      const ny = (gy + 0.5) / PEBBLE_GRID_Y;
       const y = (ny - 0.5) * SHEET.width;
       for (let gx = 0; gx < PEBBLE_GRID_X; gx++) {
         const nx = (gx + 0.5) / PEBBLE_GRID_X;
         const x = nx * SHEET.length;
         let f = 0.06 + endCreep * 0.4;
-
-        // Subtle deterministic grain so the ice has organic character
         const grain = Math.sin(x * 1.9 + y * 3.1) * 0.04 + Math.cos(x * 0.7 - y * 2.3) * 0.04;
 
         if (pattern === 'wings') {
-          const wingDist = Math.max(0, Math.abs(y) - 1.20) / 1.70;
+          const wingDist = Math.max(0, Math.abs(y) - 1.25) / 1.80;
           f += wingDist * 0.52 + (x > SHEET.farHogX ? 0.08 : 0);
         } else if (pattern === 'center-patch') {
-          const dx = (x - (SHEET.farHogX + 1.6)) / 2.6;
-          const dy = y / 1.25;
+          const dx = (x - (SHEET.farHogX + 1.5)) / 2.5;
+          const dy = y / 1.30;
           const patch = Math.exp(-(dx * dx + dy * dy));
-          f += patch * 0.62 + Math.max(0, Math.abs(y) - 1.50) * 0.22;
+          f += patch * 0.62 + Math.max(0, Math.abs(y) - 1.60) * 0.22;
         } else if (pattern === 'late-house') {
-          const houseBand = clamp((x - (SHEET.teeX - 2.1)) / 3.4, 0, 1);
+          const houseBand = clamp((x - (SHEET.teeX - 2.0)) / 3.2, 0, 1);
           f += houseBand * 0.44 * (0.5 + 0.5 * Math.abs(y) / SHEET.halfWidth);
         } else if (pattern === 'diagonal') {
-          const diag = Math.abs((y / SHEET.halfWidth) - ((x - 9.2) / 7.2) * 0.65);
+          const diag = Math.abs(y / SHEET.halfWidth - ((x - 8.6) / 6.8) * 0.65);
           f += Math.exp(-diag * diag * 4.5) * 0.56;
         } else if (pattern === 'guard-belt') {
-          const belt = Math.exp(-Math.pow((x - (SHEET.farHogX + 1.4)) / 1.5, 2));
+          const belt = Math.exp(-Math.pow((x - (SHEET.farHogX + 1.3)) / 1.4, 2));
           f += belt * 0.60;
         } else {
           const wing = Math.pow(Math.abs(y) / SHEET.halfWidth, 2) * 0.36;
-          const far = clamp((x - (SHEET.teeX - 1.0)) / 2.6, 0, 1) * 0.22;
+          const far = clamp((x - (SHEET.teeX - 1.0)) / 2.5, 0, 1) * 0.22;
           f += wing + far;
         }
 
@@ -94,7 +88,6 @@ export class IcePebbleMap {
     const frost = this.frost[idx];
     const wear = this.wear[idx];
 
-    // Polished brush trail reduces friction & straightens the stone; frost does the opposite.
     const muFactor = 1.0 - polish * PHYSICS.trailMuReduction - wear * 0.05 + frost * PHYSICS.frostMuIncrease;
     const curlFactor = 1.0 - polish * PHYSICS.trailCurlReduction + frost * PHYSICS.frostCurlIncrease + wear * 0.08;
     return {
@@ -128,40 +121,54 @@ export class IcePebbleMap {
       }
     }
 
-    this.brushStrokes.push({
-      x0,
-      y0,
-      x1,
-      y1,
-      intensity: clamped,
-      width: 0.34 + clamped * 0.18,
-      team,
-      shotId: this.shotAge,
-      phase: this.brushStrokes.length,
-    });
-    if (this.brushStrokes.length > 520) {
-      this.brushStrokes.shift();
+    let ribbon = this.brushRibbons[this.brushRibbons.length - 1];
+    const lastPt = ribbon && ribbon.points[ribbon.points.length - 1];
+    const shouldStartNew =
+      !ribbon ||
+      ribbon.shotId !== this.shotAge ||
+      !lastPt ||
+      Math.hypot(x0 - lastPt.x, y0 - lastPt.y) > 0.65;
+
+    if (shouldStartNew) {
+      ribbon = {
+        shotId: this.shotAge,
+        team,
+        points: [{ x: x0, y: y0, intensity: clamped, width: 0.36 + clamped * 0.16 }],
+      };
+      this.brushRibbons.push(ribbon);
+      if (this.brushRibbons.length > 18) this.brushRibbons.shift();
     }
+
+    ribbon.points.push({ x: x1, y: y1, intensity: clamped, width: 0.36 + clamped * 0.16 });
   }
 
-  recordStoneGlide(x0, y0, x1, y1, team, sweptIntensity) {
+  recordStoneGlide(stoneId, x0, y0, x1, y1, team, sweptIntensity) {
     const { idx } = this.worldToCell(x1, y1);
-    this.wear[idx] = clamp(this.wear[idx] + 0.04, 0, 1);
-    this.glideTracks.push({
-      x0,
-      y0,
-      x1,
-      y1,
-      team,
-      swept: sweptIntensity,
-      shotId: this.shotAge,
-    });
-    if (this.glideTracks.length > 900) {
-      this.glideTracks.shift();
+    this.wear[idx] = clamp(this.wear[idx] + 0.035, 0, 1);
+
+    let ribbon = null;
+    for (let i = this.glideRibbons.length - 1; i >= 0; i--) {
+      const r = this.glideRibbons[i];
+      if (r.shotId === this.shotAge && r.stoneId === stoneId) {
+        ribbon = r;
+        break;
+      }
     }
+
+    if (!ribbon) {
+      ribbon = {
+        shotId: this.shotAge,
+        stoneId,
+        team,
+        points: [{ x: x0, y: y0, swept: sweptIntensity }],
+      };
+      this.glideRibbons.push(ribbon);
+      if (this.glideRibbons.length > 20) this.glideRibbons.shift();
+    }
+
+    ribbon.points.push({ x: x1, y: y1, swept: sweptIntensity });
   }
 
-  // Slight frost recovery between stones in an end (realistic moisture settling)
   advanceBetweenShots() {
     this.shotAge += 1;
     for (let i = 0; i < this.polish.length; i++) {

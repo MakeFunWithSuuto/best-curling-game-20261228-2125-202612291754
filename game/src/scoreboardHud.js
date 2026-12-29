@@ -1,5 +1,5 @@
-// Heritage curling club scoreboard, high-contrast Hammer badge, stone racks,
-// and context-aware bottom tactical console (Aim / Live Sweeping / Official Measure).
+// Heritage curling club scoreboard, bold Hammer badge, stone racks,
+// and context-aware bottom tactical console with live physics hog-to-hog split time.
 
 import {
   TEAM_RED,
@@ -33,10 +33,9 @@ export class ScoreboardHud {
     return null;
   }
 
-  // Top traditional green-slate curling scoreboard with burnished brass trim,
-  // crisp hanging end-score tiles, oversized Hammer badge & remaining stone rack.
+  // Top traditional green-slate curling scoreboard sized for instant clarity at 768x480
   drawTopScoreboard(ctx, width, state) {
-    const barH = 88;
+    const barH = 80;
     ctx.save();
 
     const grad = ctx.createLinearGradient(0, 0, 0, barH);
@@ -48,12 +47,12 @@ export class ScoreboardHud {
     ctx.fillStyle = '#D4A13E';
     ctx.fillRect(0, barH - 3, width, 3);
 
-    // 1. Left: Brand crest + active mode & end indicator
+    // 1. Left: Brand crest + active mode & bold End indicator
     ctx.fillStyle = '#F7F3E9';
     ctx.font = '700 20px Georgia, serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('PEBBLELINE', 16, 24);
+    ctx.fillText('PEBBLELINE', 14, 21);
 
     ctx.fillStyle = '#D4A13E';
     ctx.font = '700 10.5px "Trebuchet MS", sans-serif';
@@ -61,31 +60,31 @@ export class ScoreboardHud {
       state.mode === 'clinic'
         ? `SHOT CLINIC ${state.clinicIndex + 1}/${CLINIC_PUZZLES.length}`
         : state.mode === 'circuit'
-        ? `CLUB CIRCUIT • ${state.venueIndex + 1}/${state.venueCount || 6}`
+        ? `CLUB CIRCUIT • ${state.venueIndex + 1}/${state.venueCount || 8}`
         : state.twoPlayer
         ? '2P PASS & PLAY'
         : 'QUICK MATCH';
-    ctx.fillText(modeTag, 16, 46);
+    ctx.fillText(modeTag, 14, 42);
 
-    ctx.fillStyle = '#B8D4CA';
-    ctx.font = '700 12px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = '#E6F2ED';
+    ctx.font = '800 13.5px "Trebuchet MS", sans-serif';
     const endLabel =
       state.mode === 'clinic'
         ? state.clinicPuzzle
           ? state.clinicPuzzle.title
           : 'Tactical Drill'
-        : `END ${state.currentEnd} OF ${state.totalEnds}${state.currentEnd > state.totalEnds ? ' (EXTRA)' : ''}`;
-    ctx.fillText(endLabel, 16, 68);
+        : `END ${state.currentEnd} OF ${state.totalEnds}${state.currentEnd > state.totalEnds ? ' (EX)' : ''}`;
+    ctx.fillText(endLabel, 14, 63);
 
-    // 2. Center: Authentic hanging-tile curling scoreboard with unmistakable Hammer badge
+    // 2. Center: Hanging-tile curling scoreboard with large Hammer badge & 19px Totals
     const endsShown = Math.max(state.totalEnds, state.endScores[TEAM_RED].length, 6);
-    const teamColW = 196;
+    const teamColW = 206;
     const totColW = 50;
-    const safeCellW = Math.max(26, Math.min(34, Math.floor((width - 730) / (endsShown + 1))));
+    const safeCellW = Math.max(26, Math.min(34, Math.floor((width - 745) / (endsShown + 1))));
     const tableW = teamColW + endsShown * safeCellW + totColW;
-    const tableX = Math.max(182, Math.round((width - tableW) * 0.40));
-    const headerY = 14;
-    const rowH = 30;
+    const tableX = Math.max(174, Math.round((width - tableW) * 0.39));
+    const headerY = 12;
+    const rowH = 29;
 
     ctx.font = '700 10px "Trebuchet MS", sans-serif';
     ctx.fillStyle = '#9FC0B5';
@@ -98,7 +97,7 @@ export class ScoreboardHud {
       const isCur = e === state.currentEnd && state.mode !== 'clinic';
       if (isCur) {
         ctx.fillStyle = '#D4A13E';
-        ctx.fillRect(cx - safeCellW * 0.44, headerY - 8, safeCellW * 0.88, 16);
+        ctx.fillRect(cx - safeCellW * 0.44, headerY - 7, safeCellW * 0.88, 15);
         ctx.fillStyle = '#10201B';
       } else {
         ctx.fillStyle = '#9FC0B5';
@@ -111,11 +110,11 @@ export class ScoreboardHud {
     const teams = [TEAM_RED, TEAM_YELLOW];
     for (let r = 0; r < 2; r++) {
       const team = teams[r];
-      const ry = 25 + r * rowH;
+      const ry = 21 + r * rowH;
       const isThrowing = state.currentTeam === team && state.phase !== 'endSummary' && state.phase !== 'matchOver';
       const hasHammer = state.hammer === team;
 
-      ctx.fillStyle = isThrowing ? 'rgba(255, 255, 255, 0.12)' : 'rgba(9, 18, 15, 0.62)';
+      ctx.fillStyle = isThrowing ? 'rgba(255, 255, 255, 0.13)' : 'rgba(9, 18, 15, 0.65)';
       ctx.fillRect(tableX, ry, tableW, rowH - 3);
       ctx.strokeStyle = isThrowing ? '#D4A13E' : 'rgba(212, 161, 62, 0.25)';
       ctx.lineWidth = isThrowing ? 1.6 : 1;
@@ -123,33 +122,33 @@ export class ScoreboardHud {
 
       // Granite team color pip
       ctx.beginPath();
-      ctx.arc(tableX + 15, ry + (rowH - 3) * 0.5, 7.5, 0, Math.PI * 2);
+      ctx.arc(tableX + 15, ry + (rowH - 3) * 0.5, 7.8, 0, Math.PI * 2);
       ctx.fillStyle = TEAM_INFO[team].primary;
       ctx.fill();
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       // Team name
       ctx.fillStyle = '#F8F5EE';
-      ctx.font = '700 13px Georgia, serif';
+      ctx.font = '700 13.5px Georgia, serif';
       ctx.textAlign = 'left';
       ctx.fillText(state.teamNames[team], tableX + 28, ry + (rowH - 3) * 0.5 + 0.5);
 
-      // Large, high-contrast Hammer badge (readable even when contact-sheet shrunk!)
+      // High-contrast oversized Hammer badge (11px text + 15px icon, unmistakable at 768x480)
       if (hasHammer) {
-        const pillW = 68;
-        const pillX = tableX + teamColW - pillW - 6;
-        const pillY = ry + 4;
-        const pillH = rowH - 11;
-        ctx.fillStyle = 'rgba(212, 161, 62, 0.22)';
+        const pillW = 78;
+        const pillX = tableX + teamColW - pillW - 5;
+        const pillY = ry + 3;
+        const pillH = rowH - 9;
+        ctx.fillStyle = 'rgba(212, 161, 62, 0.26)';
         ctx.fillRect(pillX, pillY, pillW, pillH);
         ctx.strokeStyle = '#FACC15';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.4;
         ctx.strokeRect(pillX, pillY, pillW, pillH);
-        drawBrassHammerIcon(ctx, pillX + 12, pillY + pillH * 0.5, 13, '#FACC15');
+        drawBrassHammerIcon(ctx, pillX + 12, pillY + pillH * 0.5, 14, '#FACC15');
         ctx.fillStyle = '#FEF08A';
-        ctx.font = '800 9px "Trebuchet MS", sans-serif';
+        ctx.font = '800 10.5px "Trebuchet MS", sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText('HAMMER', pillX + 22, pillY + pillH * 0.5 + 0.5);
       }
@@ -166,42 +165,42 @@ export class ScoreboardHud {
 
         if (hasVal) {
           ctx.fillStyle = val > 0 ? '#0F172A' : '#64748B';
-          ctx.font = '700 14.5px Georgia, serif';
+          ctx.font = '700 15.5px Georgia, serif';
           ctx.fillText(String(val), cx, ry + (rowH - 3) * 0.5 + 1);
         }
       }
 
-      // Bold Total score tile
+      // Bold 19px Total score tile
       const totX = tableX + teamColW + endsShown * safeCellW;
       ctx.fillStyle = team === TEAM_RED ? '#8F1D1D' : '#965708';
       ctx.fillRect(totX + 2, ry + 1, totColW - 4, rowH - 5);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 17px Georgia, serif';
+      ctx.font = '700 19px Georgia, serif';
       ctx.fillText(String(state.totals[team]), totX + totColW * 0.5, ry + (rowH - 3) * 0.5 + 1);
     }
 
     // 3. Remaining stones rack
     const rackX = tableX + tableW + 14;
-    ctx.fillStyle = '#9FC0B5';
-    ctx.font = '700 9.5px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = '#B8D4CA';
+    ctx.font = '700 10.5px "Trebuchet MS", sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('STONES LEFT', rackX, 14);
+    ctx.fillText('STONES LEFT', rackX, 12);
 
     const drawStoneRack = (team, y) => {
       const rem = state.stonesRemaining[team];
-      ctx.fillStyle = '#B8D4CA';
-      ctx.font = '700 9.5px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#D6E8E2';
+      ctx.font = '700 10.5px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(team === TEAM_RED ? 'RED' : 'YEL', rackX, y);
       for (let i = 0; i < 8; i++) {
-        const cx = rackX + 32 + i * 13.5;
+        const cx = rackX + 34 + i * 14;
         ctx.beginPath();
-        ctx.arc(cx, y, 5.2, 0, Math.PI * 2);
+        ctx.arc(cx, y, 5.6, 0, Math.PI * 2);
         if (i < rem) {
           ctx.fillStyle = TEAM_INFO[team].primary;
           ctx.fill();
-          ctx.strokeStyle = '#F1F5F9';
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = '#F8FAFC';
+          ctx.lineWidth = 1.1;
           ctx.stroke();
         } else {
           ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
@@ -209,20 +208,20 @@ export class ScoreboardHud {
         }
       }
     };
-    drawStoneRack(TEAM_RED, 39);
-    drawStoneRack(TEAM_YELLOW, 65);
+    drawStoneRack(TEAM_RED, 35);
+    drawStoneRack(TEAM_YELLOW, 60);
 
-    // 4. Compact right utility buttons (Camera, Ice Map, Sound, Modes) + House Lie pill
-    const btnY = 14;
+    // 4. Right utility buttons + House Lie pill
+    const btnY = 10;
     const btnH = 25;
     const drawUtilBtn = (id, label, x, w, active = false) => {
       ctx.fillStyle = active ? '#D4A13E' : 'rgba(255, 255, 255, 0.09)';
       ctx.fillRect(x, btnY, w, btnH);
-      ctx.strokeStyle = active ? '#FEF08A' : 'rgba(212, 161, 62, 0.45)';
+      ctx.strokeStyle = active ? '#FEF08A' : 'rgba(212, 161, 62, 0.48)';
       ctx.lineWidth = 1;
       ctx.strokeRect(x, btnY, w, btnH);
       ctx.fillStyle = active ? '#10201B' : '#F2EFE6';
-      ctx.font = '700 10.5px "Trebuchet MS", sans-serif';
+      ctx.font = '700 11px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, x + w * 0.5, btnY + btnH * 0.5 + 0.5);
@@ -230,22 +229,21 @@ export class ScoreboardHud {
     };
 
     const menuX = width - 68;
-    const muteX = menuX - 58;
+    const muteX = menuX - 60;
     const mapX = muteX - 64;
-    const camX = mapX - 84;
-    drawUtilBtn('toggleCamera', state.cameraMode === 'house' ? 'CAM: HOUSE' : 'CAM: SHEET', camX, 78, state.cameraMode === 'house');
+    const camX = mapX - 88;
+    drawUtilBtn('toggleCamera', state.cameraMode === 'house' ? 'CAM: HOUSE' : 'CAM: SHEET', camX, 82, state.cameraMode === 'house');
     drawUtilBtn('toggleIceMap', 'ICE [I]', mapX, 58, Boolean(state.showIceMap));
-    drawUtilBtn('toggleMute', state.muted ? 'SFX OFF' : 'SFX ON', muteX, 52, false);
+    drawUtilBtn('toggleMute', state.muted ? 'SFX OFF' : 'SFX ON', muteX, 54, false);
     drawUtilBtn('openMenu', 'MODES', menuX, 56, false);
 
-    // House Lie indicator pill
-    const lieY = 50;
-    const lieW = 264;
+    const lieY = 44;
+    const lieW = 272;
     const lieX = width - lieW - 12;
-    ctx.fillStyle = 'rgba(9, 18, 15, 0.78)';
-    ctx.fillRect(lieX, lieY, lieW, 24);
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.38)';
-    ctx.strokeRect(lieX, lieY, lieW, 24);
+    ctx.fillStyle = 'rgba(9, 18, 15, 0.80)';
+    ctx.fillRect(lieX, lieY, lieW, 25);
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.40)';
+    ctx.strokeRect(lieX, lieY, lieW, 25);
 
     const hr = state.houseResult;
     let lieText = 'HOUSE EMPTY — OPEN DRAW';
@@ -257,20 +255,17 @@ export class ScoreboardHud {
       lieColor = hr.scoringTeam === TEAM_RED ? '#FCA5A5' : '#FDE047';
     }
     ctx.fillStyle = lieColor;
-    ctx.font = '700 11.5px "Trebuchet MS", sans-serif';
+    ctx.font = '800 12px "Trebuchet MS", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(lieText, lieX + lieW * 0.5, lieY + 12.5);
+    ctx.fillText(lieText, lieX + lieW * 0.5, lieY + 13);
 
     ctx.restore();
   }
 
-  // Context-aware bottom console:
-  // - Aiming: Curl Turn + Single-Active Weight Presets + Calibrated Weight Bar + Deliver CTA
-  // - Sliding: Ice Glaze Heat + Sweeper Stamina + Live Sweep Controls
-  // - End Summary / Match Over: Official Measure Recap Strip (no lingering aim buttons!)
+  // Context-aware bottom console (74px height, crisp 11.5–13px typography)
   drawBottomConsole(ctx, width, height, state) {
-    const barH = 84;
+    const barH = 74;
     const y0 = height - barH;
     ctx.save();
 
@@ -283,22 +278,21 @@ export class ScoreboardHud {
     ctx.fillStyle = '#D4A13E';
     ctx.fillRect(0, y0, width, 2);
 
-    // End Summary or Match Over: show clean Measure & Recap bar instead of aiming controls
     if (state.phase === 'endSummary' || state.phase === 'matchOver') {
       const hr = state.houseResult;
       ctx.fillStyle = '#D4A13E';
-      ctx.font = '700 11px "Trebuchet MS", sans-serif';
+      ctx.font = '700 11.5px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(
-        state.phase === 'matchOver' ? 'FINAL HANDSHAKE' : `END ${state.currentEnd} OFFICIAL MEASURE COMPLETE`,
-        22,
-        y0 + 26
+        state.phase === 'matchOver' ? 'FINAL HANDSHAKE' : `END ${state.currentEnd} OFFICIAL CALIPER MEASURE COMPLETE`,
+        20,
+        y0 + 22
       );
 
       ctx.fillStyle = '#F7F3E9';
-      ctx.font = '700 16px Georgia, serif';
-      ctx.fillText(state.statusMessage || 'End Complete', 22, y0 + 54);
+      ctx.font = '700 17px Georgia, serif';
+      ctx.fillText(state.statusMessage || 'End Complete', 20, y0 + 48);
 
       if (hr && hr.rankedStones.length > 0) {
         const s1 = hr.rankedStones[0];
@@ -306,28 +300,28 @@ export class ScoreboardHud {
         const summary = s2
           ? `#1 ${state.teamNames[s1.team]} (${s1.cmFromPin}cm)   •   #2 ${state.teamNames[s2.team]} (${s2.cmFromPin}cm)`
           : `#1 ${state.teamNames[s1.team]} (${s1.cmFromPin}cm to Pin)`;
-        ctx.fillStyle = '#B8D4CA';
-        ctx.font = '600 13px "Trebuchet MS", sans-serif';
+        ctx.fillStyle = '#C8E0D8';
+        ctx.font = '700 13px "Trebuchet MS", sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText(summary, width - 24, y0 + 44);
+        ctx.fillText(summary, width - 22, y0 + 38);
       }
       ctx.restore();
       return;
     }
 
-    // 1. Left: Turn selector (IN-TURN / OUT-TURN)
+    // 1. Left: Turn selector
     const isHumanTurn = state.phase === 'aim' && state.isHumanActive;
-    const turnBoxX = 16;
-    const turnBoxY = y0 + 12;
+    const turnBoxX = 14;
+    const turnBoxY = y0 + 10;
 
-    ctx.fillStyle = '#9FC0B5';
-    ctx.font = '700 10px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = '#B8D4CA';
+    ctx.font = '700 11px "Trebuchet MS", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('CURL TURN [Q / E]', turnBoxX, turnBoxY + 5);
 
     const drawTurnBtn = (id, label, x, active) => {
-      const bw = 96;
-      const bh = 36;
+      const bw = 98;
+      const bh = 35;
       const by = turnBoxY + 17;
       ctx.fillStyle = active ? '#D4A13E' : 'rgba(255, 255, 255, 0.08)';
       ctx.fillRect(x, by, bw, bh);
@@ -335,36 +329,39 @@ export class ScoreboardHud {
       ctx.lineWidth = active ? 2 : 1;
       ctx.strokeRect(x, by, bw, bh);
       ctx.fillStyle = active ? '#10201B' : '#E2E8F0';
-      ctx.font = '700 12px "Trebuchet MS", sans-serif';
+      ctx.font = '800 12px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, x + bw * 0.5, by + bh * 0.5);
+      ctx.fillText(label, x + bw * 0.5, by + bh * 0.5 + 0.5);
       if (isHumanTurn) this.registerButton(id, x, by, bw, bh);
     };
 
     drawTurnBtn('turnOut', '↺ OUT-TURN', turnBoxX, state.aim.turnDir < 0);
     drawTurnBtn('turnIn', '↻ IN-TURN', turnBoxX + 104, state.aim.turnDir > 0);
 
-    // 2. Center: Weight Calibration Gauge (Aiming) OR Live Sweep Heat & Stamina (Sliding)
-    const midX = 236;
-    const midW = Math.min(548, width - 556);
+    // 2. Center: Weight Calibration OR Live Sweep / Granite Impact readout
+    const midX = 232;
+    const midW = Math.min(548, width - 560);
 
     if (state.phase === 'sliding') {
       const sw = state.sweep;
-      ctx.fillStyle = '#BAE6FD';
-      ctx.font = '700 11px "Trebuchet MS", sans-serif';
+      const collided = Boolean(state.activeStoneTouched);
+      ctx.fillStyle = collided ? '#FDE047' : '#BAE6FD';
+      ctx.font = '800 11.5px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(
-        state.isHumanActive
-          ? 'SWEEPING ACTIVE — SCRUB MOUSE / HOLD SPACE TO POLISH ICE & BEND LINE (A/D STEER)'
+        collided
+          ? 'GRANITE IMPACT — STONES RESOLVING IN PLAY'
+          : state.isHumanActive
+          ? 'SWEEPING ACTIVE — SCRUB MOUSE / HOLD SPACE TO POLISH & BEND LINE'
           : `${state.teamNames[state.currentTeam]} SKIP DELIVERING...`,
         midX,
-        y0 + 18
+        y0 + 16
       );
 
-      const barY = y0 + 32;
+      const barY = y0 + 27;
       const barHeight = 17;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.50)';
       ctx.fillRect(midX, barY, midW, barHeight);
 
       const heatW = Math.round(midW * sw.heat);
@@ -378,27 +375,26 @@ export class ScoreboardHud {
       ctx.strokeRect(midX, barY, midW, barHeight);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 10.5px "Trebuchet MS", sans-serif';
+      ctx.font = '800 11px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(`ICE GLAZE HEAT: ${Math.round(sw.heat * 100)}%`, midX + 8, barY + 9);
 
-      const stamY = y0 + 55;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-      ctx.fillRect(midX, stamY, midW, 14);
+      const stamY = y0 + 49;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.50)';
+      ctx.fillRect(midX, stamY, midW, 15);
       ctx.fillStyle = sw.stamina > 0.3 ? '#34D399' : '#F87171';
-      ctx.fillRect(midX, stamY, Math.round(midW * sw.stamina), 14);
+      ctx.fillRect(midX, stamY, Math.round(midW * sw.stamina), 15);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-      ctx.strokeRect(midX, stamY, midW, 14);
+      ctx.strokeRect(midX, stamY, midW, 15);
       ctx.fillStyle = '#091410';
-      ctx.font = '700 10px "Trebuchet MS", sans-serif';
-      ctx.fillText(`SWEEPER STAMINA: ${Math.round(sw.stamina * 100)}%`, midX + 8, stamY + 7.5);
+      ctx.font = '800 10.5px "Trebuchet MS", sans-serif';
+      ctx.fillText(`SWEEPER STAMINA: ${Math.round(sw.stamina * 100)}%`, midX + 8, stamY + 8);
     } else {
-      ctx.fillStyle = '#9FC0B5';
-      ctx.font = '700 10px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#B8D4CA';
+      ctx.font = '700 11px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText('SHOT WEIGHT — PICK PRESET [1-6] OR SCROLL, THEN CLICK SHEET / [SPACE] TO DELIVER', midX, y0 + 16);
+      ctx.fillText('SHOT WEIGHT — PRESETS [1-6] OR SCROLL • HOLD CLICK FOR RELEASE PULSE', midX, y0 + 14);
 
-      // Find the SINGLE closest weight preset within 0.032 so only one preset ever highlights
       let closestIdx = -1;
       let closestDiff = 0.032;
       for (let i = 0; i < WEIGHT_PRESETS.length; i++) {
@@ -413,24 +409,23 @@ export class ScoreboardHud {
       for (let i = 0; i < WEIGHT_PRESETS.length; i++) {
         const p = WEIGHT_PRESETS[i];
         const px = midX + i * (presetW + 5);
-        const py = y0 + 25;
+        const py = y0 + 23;
         const selected = i === closestIdx;
         ctx.fillStyle = selected ? '#234C3E' : 'rgba(255, 255, 255, 0.07)';
-        ctx.fillRect(px, py, presetW, 24);
+        ctx.fillRect(px, py, presetW, 22);
         ctx.strokeStyle = selected ? '#D4A13E' : 'rgba(255, 255, 255, 0.16)';
         ctx.lineWidth = selected ? 1.8 : 1;
-        ctx.strokeRect(px, py, presetW, 24);
+        ctx.strokeRect(px, py, presetW, 22);
 
         ctx.fillStyle = selected ? '#FEF08A' : '#E2E8F0';
-        ctx.font = '700 10px "Trebuchet MS", sans-serif';
+        ctx.font = '800 10.5px "Trebuchet MS", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(p.label, px + presetW * 0.5, py + 12);
-        if (isHumanTurn) this.registerButton('preset', px, py, presetW, 24, p.speedFactor);
+        ctx.fillText(p.label, px + presetW * 0.5, py + 11.5);
+        if (isHumanTurn) this.registerButton('preset', px, py, presetW, 22, p.speedFactor);
       }
 
-      // Continuous calibrated weight gauge
-      const meterY = y0 + 55;
+      const meterY = y0 + 50;
       const meterH = 18;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
       ctx.fillRect(midX, meterY, midW, meterH);
@@ -445,10 +440,13 @@ export class ScoreboardHud {
       ctx.fillStyle = wGrad;
       ctx.fillRect(midX, meterY, fillW, meterH);
 
+      // Sweet-spot target notch when holding for tactile delivery pulse
       if (state.aim.charging) {
         const tx = midX + Math.round(midW * state.aim.weightFactor);
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+        ctx.fillRect(tx - 14, meterY, 28, meterH);
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(tx - 2, meterY - 3, 4, meterH + 6);
+        ctx.fillRect(tx - 2, meterY - 2, 4, meterH + 4);
       }
 
       ctx.strokeStyle = 'rgba(212, 161, 62, 0.55)';
@@ -459,25 +457,26 @@ export class ScoreboardHud {
       }
 
       const activePreset = closestIdx >= 0 ? WEIGHT_PRESETS[closestIdx] : null;
+      const splitStr = state.hogSplitSec ? `HOG ${state.hogSplitSec.toFixed(1)}s` : `${Math.round(activeWeight * 100)}%`;
       const readout = activePreset
-        ? `${activePreset.label} • HOG ${activePreset.hogTime} (${Math.round(activeWeight * 100)}%)`
-        : `WEIGHT ${Math.round(activeWeight * 100)}%`;
+        ? `${activePreset.label} • ${splitStr} (${Math.round(activeWeight * 100)}%)`
+        : `${splitStr} • WEIGHT ${Math.round(activeWeight * 100)}%`;
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 10.5px "Trebuchet MS", sans-serif';
+      ctx.font = '800 11px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       ctx.fillText(readout, midX + midW - 8, meterY + 9.5);
     }
 
     // 3. Right: Throw CTA + Skip tactical voice
-    const rightX = midX + midW + 18;
-    const rightW = width - rightX - 16;
+    const rightX = midX + midW + 16;
+    const rightW = width - rightX - 14;
 
     if (isHumanTurn) {
       const btnW = Math.min(156, rightW);
-      const btnX = width - btnW - 16;
-      const btnY = y0 + 13;
-      const btnH = 38;
+      const btnX = width - btnW - 14;
+      const btnY = y0 + 9;
+      const btnH = 35;
       ctx.fillStyle = state.aim.charging ? '#EF4444' : '#D4A13E';
       ctx.fillRect(btnX, btnY, btnW, btnH);
       ctx.strokeStyle = '#FEF08A';
@@ -487,23 +486,23 @@ export class ScoreboardHud {
       ctx.font = '700 13px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(state.aim.charging ? 'RELEASE STONE' : 'DELIVER STONE', btnX + btnW * 0.5, btnY + btnH * 0.5);
+      ctx.fillText(state.aim.charging ? 'RELEASE STONE' : 'DELIVER STONE', btnX + btnW * 0.5, btnY + btnH * 0.5 + 0.5);
       this.registerButton('deliverStone', btnX, btnY, btnW, btnH);
     }
 
-    ctx.fillStyle = '#EAE4D7';
-    ctx.font = '600 11.5px "Trebuchet MS", sans-serif';
+    ctx.fillStyle = '#F2EDE2';
+    ctx.font = '700 11.5px "Trebuchet MS", sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    let advice = state.statusMessage || 'Aim broom on sheet, pick In/Out-turn, and deliver.';
-    const maxAdviceW = Math.max(120, rightW - 8);
+    let advice = state.statusMessage || 'Aim broom, pick In/Out-turn, and deliver.';
+    const maxAdviceW = Math.max(120, rightW - 6);
     if (ctx.measureText(advice).width > maxAdviceW) {
       while (advice.length > 10 && ctx.measureText(advice + '...').width > maxAdviceW) {
         advice = advice.slice(0, -1);
       }
       advice += '...';
     }
-    ctx.fillText(advice, rightX, y0 + 66);
+    ctx.fillText(advice, rightX, y0 + 57);
 
     ctx.restore();
   }

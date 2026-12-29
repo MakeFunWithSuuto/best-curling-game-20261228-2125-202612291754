@@ -4,6 +4,7 @@
 // - Full keyboard play: Up/Down aim, Q/E turn, 1-6 weight presets, Space deliver/sweep, A/D sweep steer
 
 import { SHEET, WEIGHT_PRESETS } from './rinkConfig.js';
+import { CLINIC_PUZZLES } from './shotClinicPuzzles.js';
 
 export class InputController {
   constructor(canvas, controller) {
@@ -127,7 +128,7 @@ export class InputController {
 
       if (c.overlay === 'clinicResult' && (e.code === 'Space' || e.code === 'Enter')) {
         e.preventDefault();
-        if (c.clinicPassed) c.startClinicPuzzle((c.clinicIndex + 1) % 12);
+        if (c.clinicPassed) c.startClinicPuzzle((c.clinicIndex + 1) % CLINIC_PUZZLES.length);
         else c.startClinicPuzzle(c.clinicIndex);
         return;
       }

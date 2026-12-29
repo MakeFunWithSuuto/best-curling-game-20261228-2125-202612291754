@@ -1,6 +1,6 @@
 // Deterministic real-engine screenshot scenes (?shot=cover|aim|impact|measure).
-// Every scene executes the real curling physics, Living Pebble Ice brushing, and rules engine
-// so each captured screenshot is a genuine live render of gameplay.
+// Every scene runs the exact 120Hz curling physics, Living Pebble Ice brushing, and rules engine
+// so every captured screenshot is a genuine live render of gameplay.
 
 import { SHEET, PHYSICS, TEAM_RED, TEAM_YELLOW, CLUB_VENUES } from './rinkConfig.js';
 import {
@@ -47,7 +47,7 @@ function simulateRealShot(
     match.sweep.update(dt, stone, match.pebbleMap, inSweepWindow, 0);
     match.stoneVisuals.updateEffects(dt);
 
-    const ev = stepCurlingPhysics(match.stones, match.pebbleMap, match.venue, match.sweep, dt);
+    const ev = stepCurlingPhysics(match.stones, match.pebbleMap, match.venue, match.sweep, dt, false);
     if (ev.collisions.length > 0) {
       lastCollision = ev.collisions[0];
       match.stoneVisuals.spawnImpactEffect(lastCollision.x, lastCollision.y, lastCollision.speed);
@@ -86,14 +86,14 @@ export function stageScreenshotScene(shotName, match) {
   match.sweep.reset();
 
   if (shotName === 'cover') {
-    // End 4 mid-action: crowded 4-ft & 8-ft house + clean FGZ center guard + live Red stone being vigorously
-    // swept around the guard along a gleaming ice-sheen brush trail toward the Button!
-    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -0.56, turnDir: 1, weightFactor: 0.20 });
-    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -0.74, turnDir: 1, weightFactor: 0.348 });
-    simulateRealShot(match, { team: TEAM_RED, broomY: 1.02, turnDir: -1, weightFactor: 0.338, sweepFromX: 5.5, sweepToX: 8.6, sweepPower: 0.48 });
-    simulateRealShot(match, { team: TEAM_RED, broomY: -0.42, turnDir: 1, weightFactor: 0.332, sweepFromX: 6.0, sweepToX: 8.8, sweepPower: 0.44 });
-    simulateRealShot(match, { team: TEAM_YELLOW, broomY: 0.62, turnDir: -1, weightFactor: 0.352, sweepFromX: 6.0, sweepToX: 9.0, sweepPower: 0.46 });
-    simulateRealShot(match, { team: TEAM_RED, broomY: 1.10, turnDir: -1, weightFactor: 0.20 });
+    // End 4 mid-action: crowded 4-ft & 8-ft house + FGZ guards + live Red stone being vigorously swept
+    // around the center guard along a gleaming wet-ice brush trail toward the Button!
+    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -0.58, turnDir: 1, weightFactor: 0.20 });
+    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -0.82, turnDir: 1, weightFactor: 0.352 });
+    simulateRealShot(match, { team: TEAM_RED, broomY: 1.04, turnDir: -1, weightFactor: 0.345, sweepFromX: 5.5, sweepToX: 8.2, sweepPower: 0.45 });
+    simulateRealShot(match, { team: TEAM_RED, broomY: -0.35, turnDir: 1, weightFactor: 0.34, sweepFromX: 5.8, sweepToX: 8.3, sweepPower: 0.40 });
+    simulateRealShot(match, { team: TEAM_YELLOW, broomY: 0.72, turnDir: -1, weightFactor: 0.358, sweepFromX: 5.8, sweepToX: 8.4, sweepPower: 0.42 });
+    simulateRealShot(match, { team: TEAM_RED, broomY: 1.15, turnDir: -1, weightFactor: 0.20 });
 
     match.stonesRemaining = { [TEAM_RED]: 4, [TEAM_YELLOW]: 5 };
     match.currentTeam = TEAM_RED;
@@ -103,11 +103,11 @@ export function stageScreenshotScene(shotName, match) {
       team: TEAM_RED,
       broomY: -1.16,
       turnDir: 1,
-      weightFactor: 0.35,
-      sweepFromX: 4.3,
-      sweepToX: 13.8,
+      weightFactor: 0.36,
+      sweepFromX: 4.1,
+      sweepToX: 13.0,
       sweepPower: 1.0,
-      stopAtX: 10.65,
+      stopAtX: 9.95,
     });
     match.sweep.setCall('HURRY HARD!', 1.2);
     match.sweep.heat = 0.86;
@@ -118,7 +118,8 @@ export function stageScreenshotScene(shotName, match) {
   }
 
   if (shotName === 'aim') {
-    // End 2: 5-Rock FGZ active with genuine FGZ Yellow guard, aiming Out-Turn Come-Around with dual curve preview!
+    // End 2: 5-Rock FGZ active with genuine FGZ Yellow guard; aiming Out-Turn Draw where
+    // natural crimson curve stops short at Top-12ft while blue SWEPT LINE lands squarely inside the 4-foot!
     match.venueIndex = 1;
     match.venue = CLUB_VENUES[1];
     match.teamNames = { [TEAM_RED]: 'KILSYTH', [TEAM_YELLOW]: 'AYRSHIRE' };
@@ -127,19 +128,20 @@ export function stageScreenshotScene(shotName, match) {
     match.totals = { [TEAM_RED]: 1, [TEAM_YELLOW]: 0 };
     match.pebbleMap.resetForEnd(match.venue.frostPattern, 2);
 
-    // Unswept Yellow center guard rests right in the Free Guard Zone (between Far Hog and 12ft ring)
-    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -0.62, turnDir: 1, weightFactor: 0.20 });
-    simulateRealShot(match, { team: TEAM_RED, broomY: 1.04, turnDir: -1, weightFactor: 0.34, sweepFromX: 5.8, sweepToX: 9.0, sweepPower: 0.52 });
-    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -0.96, turnDir: 1, weightFactor: 0.35, sweepFromX: 5.8, sweepToX: 9.2, sweepPower: 0.52 });
+    // Yellow center guard sits cleanly in the upper FGZ while Red aims an Out-Turn Come-Around
+    // underneath it: natural red line stops at Top-8ft, blue SWEPT LINE bends straight into the 4-foot!
+    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -1.10, turnDir: 1, weightFactor: 0.20 });
+    simulateRealShot(match, { team: TEAM_RED, broomY: 1.50, turnDir: -1, weightFactor: 0.355 });
+    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -1.32, turnDir: 1, weightFactor: 0.36 });
 
     match.stonesRemaining = { [TEAM_RED]: 7, [TEAM_YELLOW]: 6 };
     match.currentTeam = TEAM_RED;
     match.shotInEnd = 4;
     match.phase = 'aim';
     match.aim.broomX = SHEET.teeX;
-    match.aim.broomY = 1.18;
+    match.aim.broomY = 0.72;
     match.aim.turnDir = -1;
-    match.aim.weightFactor = 0.28; // Clean DRAW preset (shows dramatic swept extension into 4-ft!)
+    match.aim.weightFactor = 0.255;
     const spd = weightFactorToSpeed(match.aim.weightFactor, match.venue.muScale);
     match.preview = simulateDualShotPreview({
       broomX: match.aim.broomX,
@@ -153,15 +155,15 @@ export function stageScreenshotScene(shotName, match) {
     });
     match.previewDirty = false;
     match.houseResult = measureHouse(match.stones);
-    match.statusMessage = 'Skip: "Out-turn Draw — sweep to carry the 4-foot!"';
+    match.statusMessage = 'Skip: "Out-turn Draw — sweep hard to carry the 4-foot!"';
     return;
   }
 
   if (shotName === 'impact') {
-    // Overhead HOUSE zoom: Red takeout blasts Yellow dead-center inside the 4-foot crimson ring!
+    // Full-width HOUSE zoom: Red takeout blasts Yellow cleanly off the crimson 4-foot ring!
     match.cameraMode = 'house';
-    match.venueIndex = 5;
-    match.venue = CLUB_VENUES[5];
+    match.venueIndex = 7;
+    match.venue = CLUB_VENUES[7];
     match.teamNames = { [TEAM_RED]: 'KILSYTH', [TEAM_YELLOW]: 'CALEDONIA' };
     match.currentEnd = 6;
     match.hammer = TEAM_RED;
@@ -172,11 +174,10 @@ export function stageScreenshotScene(shotName, match) {
     match.totals = { [TEAM_RED]: 4, [TEAM_YELLOW]: 3 };
     match.pebbleMap.resetForEnd(match.venue.frostPattern, 6);
 
-    // Build end-6 crowded house with a Yellow shot rock sitting right inside the crimson 4-foot ring
-    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -0.78, turnDir: 1, weightFactor: 0.34 });
-    simulateRealShot(match, { team: TEAM_RED, broomY: 1.38, turnDir: -1, weightFactor: 0.34, sweepFromX: 5.8, sweepToX: 9.2, sweepPower: 0.48 });
-    simulateRealShot(match, { team: TEAM_YELLOW, broomY: 1.05, turnDir: -1, weightFactor: 0.36, sweepFromX: 6.0, sweepToX: 9.2, sweepPower: 0.45 });
-    simulateRealShot(match, { team: TEAM_RED, broomY: -1.55, turnDir: 1, weightFactor: 0.22 }); // Wide wing guard, clear lane to 4-foot!
+    simulateRealShot(match, { team: TEAM_YELLOW, broomY: -0.78, turnDir: 1, weightFactor: 0.355 });
+    simulateRealShot(match, { team: TEAM_RED, broomY: 1.46, turnDir: -1, weightFactor: 0.355, sweepFromX: 5.2, sweepToX: 8.6, sweepPower: 0.42 });
+    simulateRealShot(match, { team: TEAM_YELLOW, broomY: 1.12, turnDir: -1, weightFactor: 0.37, sweepFromX: 5.4, sweepToX: 8.6, sweepPower: 0.40 });
+    simulateRealShot(match, { team: TEAM_RED, broomY: -1.65, turnDir: 1, weightFactor: 0.21 });
 
     const yellowTarget = match.stones
       .filter((s) => s.active && s.team === TEAM_YELLOW)
@@ -208,23 +209,22 @@ export function stageScreenshotScene(shotName, match) {
     let framesAfterHit = -1;
     const dt = PHYSICS.step;
     for (let step = 0; step < 2400; step++) {
-      const swOn = thrown.x > 4.6 && thrown.x < SHEET.teeX - 1.4;
+      const swOn = thrown.x > 4.2 && thrown.x < SHEET.teeX - 1.3;
       if (swOn) match.sweep.addScrubImpulse(0.28, 0);
       match.sweep.update(dt, thrown, match.pebbleMap, swOn, 0);
       match.stoneVisuals.updateEffects(dt);
-      const ev = stepCurlingPhysics(match.stones, match.pebbleMap, match.venue, match.sweep, dt);
+      const ev = stepCurlingPhysics(match.stones, match.pebbleMap, match.venue, match.sweep, dt, false);
       if (ev.collisions.length > 0 && framesAfterHit < 0) {
         const c = ev.collisions[0];
         match.stoneVisuals.spawnImpactEffect(c.x, c.y, Math.max(3.8, c.speed));
         framesAfterHit = 0;
       } else if (framesAfterHit >= 0) {
         framesAfterHit++;
-        if (framesAfterHit >= 14) break;
+        if (framesAfterHit >= 13) break;
       }
       if (!ev.anyMoving) break;
     }
 
-    match.sweep.setCall('HARD — LINE!', 1.2);
     match.sweep.heat = 0.78;
     match.sweep.stamina = 0.72;
     match.houseResult = measureHouse(match.stones);
@@ -232,7 +232,7 @@ export function stageScreenshotScene(shotName, match) {
     return;
   }
 
-  // 'measure': Overhead HOUSE zoom — thrilling 4-foot brass caliper measure (<5cm margin!)
+  // 'measure': Full-width HOUSE zoom — nail-biting 3cm razor-close brass caliper measure!
   match.cameraMode = 'house';
   match.venueIndex = 2;
   match.venue = CLUB_VENUES[2];
@@ -246,12 +246,12 @@ export function stageScreenshotScene(shotName, match) {
   match.totals = { [TEAM_RED]: 2, [TEAM_YELLOW]: 3 };
   match.pebbleMap.resetForEnd(match.venue.frostPattern, 5);
 
-  // Genuine simulated draws converging into a razor-tight 4-foot brass caliper measure (~50cm vs ~55cm)
+  // Genuine simulated draws converging to a thrilling 3cm margin (~56cm Red vs ~59cm Yellow!)
   simulateRealShot(match, { team: TEAM_YELLOW, broomY: -0.60, turnDir: 1, weightFactor: 0.20 });
-  simulateRealShot(match, { team: TEAM_RED, broomY: -1.16, turnDir: 1, weightFactor: 0.342 });
-  simulateRealShot(match, { team: TEAM_YELLOW, broomY: 1.18, turnDir: -1, weightFactor: 0.338 });
-  simulateRealShot(match, { team: TEAM_RED, broomY: 0.92, turnDir: -1, weightFactor: 0.324 });
-  simulateRealShot(match, { team: TEAM_YELLOW, broomY: -1.32, turnDir: 1, weightFactor: 0.360 });
+  simulateRealShot(match, { team: TEAM_RED, broomY: -1.00, turnDir: 1, weightFactor: 0.350 });
+  simulateRealShot(match, { team: TEAM_YELLOW, broomY: 1.04, turnDir: -1, weightFactor: 0.349 });
+  simulateRealShot(match, { team: TEAM_RED, broomY: 1.38, turnDir: -1, weightFactor: 0.335 });
+  simulateRealShot(match, { team: TEAM_YELLOW, broomY: -1.42, turnDir: 1, weightFactor: 0.365 });
 
   match.stonesRemaining = { [TEAM_RED]: 0, [TEAM_YELLOW]: 0 };
   match.shotInEnd = 16;

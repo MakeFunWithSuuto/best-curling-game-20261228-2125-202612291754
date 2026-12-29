@@ -1,8 +1,8 @@
 // Authentic curling stone rigid-body physics:
-// - Speed-dependent curling force (curls more as a stone decelerates, just like real granite on pebble)
-// - Active sweeping & persistent Living Pebble Ice trail modifiers
+// - Speed-dependent late curling force on pebbled ice
+// - Read-only simulation mode so previews & AI rollouts never mutate live ice wear
+// - Exact 120Hz dual preview solver (natural vs hard-swept) with live hog-to-hog split time
 // - Elastic granite-on-granite collisions with spin transfer (gear effect) & hit-and-roll
-// - Exact trajectory preview solver so the weight meter matches actual rest positions
 
 import { SHEET, PHYSICS } from './rinkConfig.js';
 
@@ -14,7 +14,7 @@ export function createStone({ id, team, x, y, vx = 0, vy = 0, spin = 0, thrownIn
     y,
     vx,
     vy,
-    spin, // > 0 = clockwise (in-turn for right-hander, curls downward +y); < 0 = counter-clockwise (out-turn, curls upward -y)
+    spin,
     angle: 0,
     radius: SHEET.stoneRadius,
     active: true,
@@ -34,12 +34,10 @@ export function speedOf(stone) {
 }
 
 export function weightFactorToSpeed(weightFactor, muScale = 1.0) {
-  // Compensate slightly for venue ice speed so presets stay calibrated to zones
   const base = PHYSICS.minDeliverySpeed + (PHYSICS.maxDeliverySpeed - PHYSICS.minDeliverySpeed) * weightFactor;
   return base * Math.sqrt(muScale);
 }
 
-// Compute the initial velocity vector for aiming at broom (broomX, broomY) from hack.
 export function computeDeliveryVelocity(broomX, broomY, speed, hackY = 0) {
   const dx = Math.max(2.0, broomX - SHEET.hackX);
   const dy = broomY - hackY;
@@ -50,7 +48,7 @@ export function computeDeliveryVelocity(broomX, broomY, speed, hackY = 0) {
   };
 }
 
-export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
+export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt, readOnly = false) {
   const events = {
     collisions: [],
     outOfBounds: [],
@@ -75,20 +73,16 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
     }
 
     events.anyMoving = true;
-    const prevX = s.x;
-    const prevY = s.y;
 
     const surface = pebbleMap ? pebbleMap.sampleSurface(s.x, s.y) : { muFactor: 1, curlFactor: 1 };
 
-    // Live sweeping acts on the currently thrown stone (when swept and past near hog)
     const isSweptStone = sweepState && sweepState.targetStoneId === s.id && sweepState.intensity > 0.02;
     const sweepHeat = isSweptStone ? sweepState.intensity : 0;
-    const sweepBias = isSweptStone ? sweepState.lateralBias : 0; // -1..+1 directional brush lean
+    const sweepBias = isSweptStone ? sweepState.lateralBias : 0;
 
     const liveMuMod = 1.0 - sweepHeat * PHYSICS.sweepMuReductionMax;
     const liveCurlMod = 1.0 - sweepHeat * PHYSICS.sweepCurlReductionMax;
 
-    // Velocity-dependent friction (Stribeck-like slight rise as stone slows into the rings)
     const lowSpeedFriction = 1.0 + 0.18 / (spd + 0.85);
     const mu = PHYSICS.baseMu * muScale * surface.muFactor * liveMuMod * lowSpeedFriction;
     const decel = mu * PHYSICS.gravity;
@@ -97,14 +91,11 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
     const uy = s.vy / spd;
     const newSpd = Math.max(0, spd - decel * dt);
 
-    // Perpendicular vector for curling acceleration:
-    // Moving in +x direction: clockwise spin (>0) curls toward +y (right of travel / downward on screen).
     const perpX = -uy;
     const perpY = ux;
     const spinSign = Math.sign(s.spin);
     const spinMag = Math.min(1.35, Math.abs(s.spin) / PHYSICS.defaultSpinRate);
 
-    // Authentic curling: lateral acceleration rises strongly as speed drops into the finish.
     const lateCurlWeight = PHYSICS.curlLowSpeedBoost + 2.2 / (spd + 1.15);
     const curlAccel =
       spinSign *
@@ -115,8 +106,7 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
       liveCurlMod *
       lateCurlWeight;
 
-    // Directional sweeping steer (inside/outside sweeper visibly holds line or carves curl)
-    const directionalSteer = sweepHeat * sweepBias * 0.14;
+    const directionalSteer = sweepHeat * sweepBias * 0.15;
 
     s.vx = ux * newSpd + perpX * (curlAccel + directionalSteer) * dt;
     s.vy = uy * newSpd + perpY * (curlAccel + directionalSteer) * dt;
@@ -130,28 +120,27 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
       s.hogCleared = true;
     }
 
-    // Record stone trail point every ~14cm
-    const lastPt = s.trail[s.trail.length - 1];
-    if (!lastPt || Math.hypot(s.x - lastPt.x, s.y - lastPt.y) > 0.14) {
-      s.trail.push({ x: s.x, y: s.y, swept: sweepHeat });
-      if (s.trail.length > 110) s.trail.shift();
-    }
+    if (!readOnly) {
+      const lastPt = s.trail[s.trail.length - 1];
+      if (!lastPt || Math.hypot(s.x - lastPt.x, s.y - lastPt.y) > 0.12) {
+        s.trail.push({ x: s.x, y: s.y, swept: sweepHeat });
+        if (s.trail.length > 120) s.trail.shift();
+      }
 
-    // Continuous deterministic hairline runner tracks (zero random polka-dot gaps)
-    if (pebbleMap && s.lastGlideX !== undefined) {
-      const glideStep = Math.hypot(s.x - s.lastGlideX, s.y - s.lastGlideY);
-      if (glideStep >= 0.14) {
-        pebbleMap.recordStoneGlide(s.lastGlideX, s.lastGlideY, s.x, s.y, s.team, sweepHeat);
-        s.lastGlideX = s.x;
-        s.lastGlideY = s.y;
+      if (pebbleMap && s.lastGlideX !== undefined) {
+        const glideStep = Math.hypot(s.x - s.lastGlideX, s.y - s.lastGlideY);
+        if (glideStep >= 0.14) {
+          pebbleMap.recordStoneGlide(s.id, s.lastGlideX, s.lastGlideY, s.x, s.y, s.team, sweepHeat);
+          s.lastGlideX = s.x;
+          s.lastGlideY = s.y;
+        }
       }
     }
 
-    // Check side boards and back line out-of-bounds
     if (
       Math.abs(s.y) + s.radius >= SHEET.halfWidth ||
       s.x - s.radius > SHEET.backLineX ||
-      s.x < 0.3
+      s.x < 0.25
     ) {
       s.active = false;
       s.inPlay = false;
@@ -161,7 +150,7 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
     }
   }
 
-  // Pairwise granite-on-granite collisions
+  // Pairwise elastic granite-on-granite collisions
   const minDist = SHEET.stoneRadius * 2;
   for (let i = 0; i < stones.length; i++) {
     const a = stones[i];
@@ -178,7 +167,6 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
       const nx = dx / dist;
       const ny = dy / dist;
 
-      // Separate overlap cleanly
       const overlap = minDist - dist;
       a.x -= nx * overlap * 0.502;
       a.y -= ny * overlap * 0.502;
@@ -196,7 +184,6 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
       b.vx += impulse * nx;
       b.vy += impulse * ny;
 
-      // Tangential friction + granite gear effect (transfers spin & slight throw deflection)
       const tx = -ny;
       const ty = nx;
       const relTangential = rvx * tx + rvy * ty + (a.spin + b.spin) * SHEET.stoneRadius * 0.4;
@@ -206,7 +193,6 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
       b.vx += tanImpulse * tx;
       b.vy += tanImpulse * ty;
 
-      // Spin exchange
       const avgSpin = (a.spin + b.spin) * 0.25;
       a.spin = a.spin * 0.72 - avgSpin * 0.3 + relTangential * 0.35;
       b.spin = b.spin * 0.72 - avgSpin * 0.3 - relTangential * 0.35;
@@ -232,8 +218,7 @@ export function stepCurlingPhysics(stones, pebbleMap, venue, sweepState, dt) {
   return events;
 }
 
-// Fast headless trajectory preview that uses the exact same physics model
-// so the aiming arc and weight readout faithfully match where the stone will land.
+// Read-only exact 120Hz trajectory preview (never mutates pebbleMap, computes live hog-to-hog time).
 export function simulateShotPreview({
   broomX,
   broomY,
@@ -272,18 +257,25 @@ export function simulateShotPreview({
   const targetPoints = [];
   let firstHit = null;
   let postHitSteps = 0;
-  const maxSteps = 2200;
-  const dt = 1 / 60;
+  let tNearHog = null;
+  let tFarHog = null;
+
+  const dt = PHYSICS.step;
+  const maxSteps = 3200;
 
   for (let step = 0; step < maxSteps; step++) {
+    const tNow = step * dt;
     const sweepState =
       sweepLevel > 0 && simStone.x > SHEET.nearHogX
         ? { targetStoneId: -1, intensity: sweepLevel, lateralBias: 0 }
         : null;
-    const ev = stepCurlingPhysics(clones, pebbleMap, venue, sweepState, dt);
+    const ev = stepCurlingPhysics(clones, pebbleMap, venue, sweepState, dt, true);
+
+    if (tNearHog === null && simStone.x >= SHEET.nearHogX) tNearHog = tNow;
+    if (tFarHog === null && simStone.x >= SHEET.farHogX) tFarHog = tNow;
 
     if (!firstHit) {
-      if (step % 3 === 0 && simStone.active) {
+      if (step % 6 === 0 && simStone.active) {
         points.push({ x: simStone.x, y: simStone.y });
       }
       if (ev.collisions.length > 0) {
@@ -303,13 +295,14 @@ export function simulateShotPreview({
       }
     } else {
       postHitSteps++;
-      if (postHitSteps % 3 === 0) {
+      if (postHitSteps % 6 === 0) {
         if (simStone.active) rollPoints.push({ x: simStone.x, y: simStone.y });
         const targetStone = clones.find((c) => c.id === firstHit.targetId);
         if (targetStone && targetStone.active) {
           targetPoints.push({ x: targetStone.x, y: targetStone.y });
         }
       }
+      // Show concise initial deflection vector so reading complex rolls still rewards curling skill
       if (postHitSteps >= 36) break;
     }
 
@@ -320,6 +313,13 @@ export function simulateShotPreview({
     points.push({ x: simStone.x, y: simStone.y });
   }
 
+  // Scale sheet hog-to-hog elapsed time onto regulation 21.95m curling split clock
+  let hogSplitSec = null;
+  if (tNearHog !== null && tFarHog !== null && tFarHog > tNearHog) {
+    const rawSplit = tFarHog - tNearHog;
+    hogSplitSec = +(rawSplit * 8.4).toFixed(1);
+  }
+
   return {
     points,
     rollPoints,
@@ -328,11 +328,10 @@ export function simulateShotPreview({
     endY: simStone.y,
     inPlay: simStone.active && simStone.hogCleared,
     firstHit,
+    hogSplitSec,
   };
 }
 
-// Compute both natural (unswept) and hard-swept physics paths so sweeping's line-straightening
-// & extra carry are visibly demonstrated before delivery.
 export function simulateDualShotPreview(args) {
   const natural = simulateShotPreview({ ...args, sweepLevel: 0 });
   const swept = simulateShotPreview({ ...args, sweepLevel: 0.9 });

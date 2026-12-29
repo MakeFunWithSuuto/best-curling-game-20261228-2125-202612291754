@@ -79,12 +79,12 @@ export class MatchController {
 
     this.aim = {
       broomX: SHEET.teeX,
-      broomY: -0.76,
+      broomY: -0.74,
       hackY: 0,
       turnDir: 1,
-      weightFactor: 0.35,
+      weightFactor: 0.36,
       charging: false,
-      chargeWeight: 0.35,
+      chargeWeight: 0.36,
       chargeDir: 1,
       chargeElapsed: 0,
     };
@@ -629,8 +629,8 @@ export class MatchController {
       this.stoneVisuals.drawAimAndPreview(ctx, view, this.aim, this.preview, this.currentTeam);
     }
 
-    // 3. Granite stones & live slide ribbons
-    this.stoneVisuals.drawStones(ctx, view, this.stones, this.activeStoneId, this.houseResult);
+    // 3. Granite stones & smooth live motion ribbons
+    this.stoneVisuals.drawStones(ctx, view, this.stones, this.activeStoneId, this.houseResult, this.phase === 'sliding');
 
     // 4. Precision brass caliper measurement when end completes or stationary close measure
     if (
@@ -679,6 +679,8 @@ export class MatchController {
       canResume: this.canResume,
       cameraMode: this.cameraMode,
       showIceMap: this.showIceMap,
+      activeStoneTouched: Boolean(activeStone && activeStone.touchedOther),
+      hogSplitSec: this.preview ? this.preview.hogSplitSec : null,
       muted: this.audio.muted,
       isHumanActive: this.isHumanActive(),
       aim: this.aim,
