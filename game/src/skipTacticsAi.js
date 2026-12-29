@@ -1,7 +1,6 @@
 // AI Skip Tactical Brain:
-// Evaluates end state, hammer ownership, 5-rock Free Guard Zone legality,
-// guard peels after shot 5, runbacks, hit-and-roll offsets, and blank-end hammer retention
-// via read-only physics rollouts that never mutate live pebble ice.
+// Venue-aware draw/freeze scaling, dual-turn (In-Turn & Out-Turn) takeouts & guard peels,
+// angle raises, double-takeouts, blank-end hammer logic, and exact 1/120s top-candidate refinement.
 
 import { SHEET, PHYSICS, TEAM_RED, TEAM_YELLOW } from './rinkConfig.js';
 import {
@@ -24,7 +23,6 @@ function evaluateBoard(stones, aiTeam, hasHammer, stonesRemainingAi) {
   let score = 0;
 
   if (hr.scoringTeam === aiTeam) {
-    // With hammer on last rock, scoring 2+ is huge; taking a forced 1 is less attractive than blanking
     if (hasHammer && stonesRemainingAi <= 1 && hr.points === 1) {
       score += 14;
     } else {
@@ -36,7 +34,6 @@ function evaluateBoard(stones, aiTeam, hasHammer, stonesRemainingAi) {
   } else if (hr.scoringTeam === oppTeam) {
     score -= 24 + hr.points * 28;
   } else if (hasHammer && stonesRemainingAi <= 1) {
-    // Blank end preserves last-stone hammer advantage for the next end!
     score += 18;
   }
 
@@ -54,7 +51,7 @@ function evaluateBoard(stones, aiTeam, hasHammer, stonesRemainingAi) {
   return score;
 }
 
-function simulateCandidateShot(stones, pebbleMap, venue, aiTeam, shotInEnd, candidate) {
+function simulateCandidateShot(stones, pebbleMap, venue, aiTeam, shotInEnd, candidate, dt = 1 / 60) {
   const clones = stones.map((s) => ({ ...s, trail: [], impactFlash: 0 }));
   const snapshot = snapshotStonesForFgz(clones);
   const speed = weightFactorToSpeed(candidate.weightFactor, venue ? venue.muScale : 1.0);
@@ -71,9 +68,8 @@ function simulateCandidateShot(stones, pebbleMap, venue, aiTeam, shotInEnd, cand
   });
   clones.push(thrown);
 
-  // Read-only simulation so AI candidate search never mutates live pebbleMap wear/tracks
-  const dt = 1 / 60;
-  for (let step = 0; step < 1500; step++) {
+  const maxSteps = Math.round(25 / dt);
+  for (let step = 0; step < maxSteps; step++) {
     const sw =
       candidate.sweepLevel > 0 && thrown.x > SHEET.nearHogX
         ? { targetStoneId: id, intensity: candidate.sweepLevel, lateralBias: 0 }
@@ -98,26 +94,46 @@ export function chooseAiSkipShot({
   const oppTeam = aiTeam === TEAM_RED ? TEAM_YELLOW : TEAM_RED;
   const hasHammer = hammer === aiTeam;
   const hr = measureHouse(stones);
+  const curlScale = venue ? venue.curlScale : 1.0;
   const candidates = [];
 
-  // 1. Draws to button / top-4 / come-arounds (both turns)
+  // 1. Venue-curl-scaled draws to button, top-4 & come-arounds (both turns)
+  const drawCurl = 0.72 * curlScale;
+  const wideCurl = 1.15 * curlScale;
   candidates.push(
-    { label: 'Button Draw (In-Turn)', broomY: -0.74, turnDir: 1, weightFactor: 0.36, sweepLevel: 0.2 },
-    { label: 'Button Draw (Out-Turn)', broomY: 0.74, turnDir: -1, weightFactor: 0.36, sweepLevel: 0.2 },
-    { label: 'Top-4 Draw', broomY: -0.68, turnDir: 1, weightFactor: 0.32, sweepLevel: 0.18 },
-    { label: 'Come-Around Draw', broomY: -1.16, turnDir: 1, weightFactor: 0.365, sweepLevel: 0.2 },
-    { label: 'Come-Around Draw', broomY: 1.16, turnDir: -1, weightFactor: 0.365, sweepLevel: 0.2 }
+    { label: 'Button Draw (In-Turn)', broomY: -drawCurl, turnDir: 1, weightFactor: 0.35, sweepLevel: 0.2 },
+    { label: 'Button Draw (Out-Turn)', broomY: drawCurl, turnDir: -1, weightFactor: 0.35, sweepLevel: 0.2 },
+    { label: 'Top-4 Draw', broomY: -drawCurl * 0.92, turnDir: 1, weightFactor: 0.31, sweepLevel: 0.18 },
+    { label: 'Come-Around Draw', broomY: -wideCurl, turnDir: 1, weightFactor: 0.355, sweepLevel: 0.2 },
+    { label: 'Come-Around Draw', broomY: wideCurl, turnDir: -1, weightFactor: 0.355, sweepLevel: 0.2 }
   );
 
   // 2. Center / corner guards early in the end
   if (shotInEnd <= 6) {
     candidates.push(
-      { label: 'Center Guard', broomY: -0.56, turnDir: 1, weightFactor: 0.20, sweepLevel: 0.05 },
-      { label: 'Corner Guard', broomY: 1.12, turnDir: -1, weightFactor: 0.20, sweepLevel: 0.05 }
+      { label: 'Center Guard', broomY: -0.54 * curlScale, turnDir: 1, weightFactor: 0.19, sweepLevel: 0.05 },
+      { label: 'Corner Guard', broomY: 1.08 * curlScale, turnDir: -1, weightFactor: 0.19, sweepLevel: 0.05 }
     );
   }
 
-  // 3. FGZ Guard Peels & Runbacks once 5-Rock rule lifts (shot 6+)
+  // 3. Raise own FGZ guard into the house
+  const ownGuards = stones
+    .filter((s) => s.active && s.team === aiTeam && isStoneInFreeGuardZone(s) && Math.abs(s.y) < 1.1)
+    .slice(0, 1);
+  for (let i = 0; i < ownGuards.length; i++) {
+    const g = ownGuards[i];
+    const ratio = (SHEET.teeX - SHEET.hackX) / Math.max(3.5, g.x - SHEET.hackX);
+    const baseY = g.y * ratio;
+    candidates.push({
+      label: 'Angle Raise',
+      broomY: Math.max(-2.5, Math.min(2.5, baseY - 0.18 * curlScale)),
+      turnDir: 1,
+      weightFactor: 0.56,
+      sweepLevel: 0.12,
+    });
+  }
+
+  // 4. Dual-turn FGZ guard peels & runbacks once 5-Rock rule lifts (shot 6+)
   if (shotInEnd > 5) {
     const oppGuards = stones
       .filter((s) => s.active && s.team === oppTeam && isStoneInFreeGuardZone(s))
@@ -125,28 +141,20 @@ export function chooseAiSkipShot({
     for (let i = 0; i < oppGuards.length; i++) {
       const g = oppGuards[i];
       const ratio = (SHEET.teeX - SHEET.hackX) / Math.max(3.5, g.x - SHEET.hackX);
-      const baseBroomY = g.y * ratio;
-      const turnDir = g.y >= 0 ? 1 : -1;
-      candidates.push(
-        {
+      const baseY = g.y * ratio;
+      for (const turnDir of [1, -1]) {
+        candidates.push({
           label: 'Guard Peel',
-          broomY: Math.max(-2.3, Math.min(2.3, baseBroomY - turnDir * 0.16)),
+          broomY: Math.max(-2.5, Math.min(2.5, baseY - turnDir * 0.16 * curlScale)),
           turnDir,
           weightFactor: 0.92,
           sweepLevel: 0.1,
-        },
-        {
-          label: 'Runback Takeout',
-          broomY: Math.max(-2.3, Math.min(2.3, baseBroomY - turnDir * 0.18)),
-          turnDir,
-          weightFactor: 0.86,
-          sweepLevel: 0.12,
-        }
-      );
+        });
+      }
     }
   }
 
-  // 4. Nose takeouts, off-nose Hit & Roll, Peel, and Freezes against opponent house stones
+  // 5. Dual-turn takeouts, Hit & Roll, Peels & Freezes on opponent house stones (handles blocked lanes!)
   const oppHouse = stones
     .filter((s) => s.active && s.team === oppTeam && isStoneInHouse(s))
     .sort((a, b) => Math.hypot(a.x - SHEET.teeX, a.y) - Math.hypot(b.x - SHEET.teeX, b.y))
@@ -155,43 +163,65 @@ export function chooseAiSkipShot({
   for (let i = 0; i < oppHouse.length; i++) {
     const target = oppHouse[i];
     const ratio = (SHEET.teeX - SHEET.hackX) / Math.max(4, target.x - SHEET.hackX);
-    const baseBroomY = target.y * ratio;
-    const turnDir = target.y >= 0 ? 1 : -1;
-    const curlComp = turnDir * -0.26;
+    const baseY = target.y * ratio;
 
+    for (const turnDir of [1, -1]) {
+      const curlComp = turnDir * -0.26 * curlScale;
+      candidates.push(
+        {
+          label: 'Control Takeout',
+          broomY: Math.max(-2.5, Math.min(2.5, baseY + curlComp)),
+          turnDir,
+          weightFactor: 0.70,
+          sweepLevel: 0.15,
+        },
+        {
+          label: 'Hit & Roll',
+          broomY: Math.max(-2.5, Math.min(2.5, baseY + curlComp + (target.y >= 0 ? 0.10 : -0.10))),
+          turnDir,
+          weightFactor: 0.65,
+          sweepLevel: 0.15,
+        }
+      );
+    }
+
+    const prefTurn = target.y >= 0 ? 1 : -1;
     candidates.push(
       {
-        label: 'Control Takeout',
-        broomY: Math.max(-2.3, Math.min(2.3, baseBroomY + curlComp)),
-        turnDir,
-        weightFactor: 0.70,
-        sweepLevel: 0.15,
-      },
-      {
-        label: 'Hit & Roll',
-        broomY: Math.max(-2.3, Math.min(2.3, baseBroomY + curlComp + (target.y >= 0 ? 0.10 : -0.10))),
-        turnDir,
-        weightFactor: 0.66,
-        sweepLevel: 0.15,
-      },
-      {
         label: 'Peel Takeout',
-        broomY: Math.max(-2.3, Math.min(2.3, baseBroomY + curlComp * 0.65)),
-        turnDir,
+        broomY: Math.max(-2.5, Math.min(2.5, baseY - prefTurn * 0.16 * curlScale)),
+        turnDir: prefTurn,
         weightFactor: 0.94,
         sweepLevel: 0.1,
       },
       {
         label: 'Freeze on Nose',
-        broomY: Math.max(-2.3, Math.min(2.3, baseBroomY + turnDir * -0.72)),
-        turnDir,
-        weightFactor: 0.34,
+        broomY: Math.max(-2.5, Math.min(2.5, baseY - prefTurn * 0.70 * curlScale)),
+        turnDir: prefTurn,
+        weightFactor: 0.33,
         sweepLevel: 0.22,
       }
     );
   }
 
-  // 5. Intentional Blank-End throw-through option if holding Hammer on last rock with empty house
+  // 6. Double-takeout midpoint candidate when 2 opponent house stones sit within 1.1m
+  if (oppHouse.length >= 2) {
+    const d12 = Math.hypot(oppHouse[0].x - oppHouse[1].x, oppHouse[0].y - oppHouse[1].y);
+    if (d12 < 1.15) {
+      const midX = (oppHouse[0].x + oppHouse[1].x) * 0.5;
+      const midY = (oppHouse[0].y + oppHouse[1].y) * 0.5;
+      const ratio = (SHEET.teeX - SHEET.hackX) / Math.max(4, midX - SHEET.hackX);
+      candidates.push({
+        label: 'Double Takeout',
+        broomY: Math.max(-2.5, Math.min(2.5, midY * ratio - 0.16 * curlScale)),
+        turnDir: 1,
+        weightFactor: 0.94,
+        sweepLevel: 0.1,
+      });
+    }
+  }
+
+  // 7. Intentional Blank-End throw-through when holding Hammer on last rock with empty house
   if (hasHammer && stonesRemainingAi <= 1 && hr.rankedStones.length === 0) {
     candidates.push({
       label: 'Blank End — Retain Hammer',
@@ -202,34 +232,43 @@ export function chooseAiSkipShot({
     });
   }
 
-  let best = candidates[0];
-  let bestScore = -Infinity;
   const style = venue ? venue.aiStyle : 'balanced';
+  const scored = [];
 
   for (let i = 0; i < candidates.length; i++) {
     const cand = candidates[i];
-    const after = simulateCandidateShot(stones, pebbleMap, venue, aiTeam, shotInEnd, cand);
+    const after = simulateCandidateShot(stones, pebbleMap, venue, aiTeam, shotInEnd, cand, 1 / 60);
     let score = evaluateBoard(after, aiTeam, hasHammer, stonesRemainingAi);
-
     if (style === 'aggressive' && cand.weightFactor > 0.70) score += 3.5;
     if (style === 'precision' && cand.weightFactor <= 0.55) score += 2.5;
     if (hr.scoringTeam === oppTeam && cand.weightFactor > 0.70) score += 2.0;
+    scored.push({ cand, score });
+  }
 
-    if (score > bestScore) {
-      bestScore = score;
-      best = cand;
+  scored.sort((a, b) => b.score - a.score);
+
+  // Refine top 2 candidates at exact live 120Hz physics timestep
+  let best = scored[0].cand;
+  let bestExactScore = -Infinity;
+  for (let i = 0; i < Math.min(2, scored.length); i++) {
+    const c = scored[i].cand;
+    const exactAfter = simulateCandidateShot(stones, pebbleMap, venue, aiTeam, shotInEnd, c, PHYSICS.step);
+    const exactScore = evaluateBoard(exactAfter, aiTeam, hasHammer, stonesRemainingAi);
+    if (exactScore > bestExactScore) {
+      bestExactScore = exactScore;
+      best = c;
     }
   }
 
   const acc = venue ? venue.aiAccuracy : 0.86;
-  const spread = (1 - acc) * 0.82;
-  const jitterY = (Math.random() - 0.5) * spread * 0.28;
-  const jitterW = (Math.random() - 0.5) * spread * 0.06;
+  const spread = (1 - acc) * 0.80;
+  const jitterY = (Math.random() - 0.5) * spread * 0.26;
+  const jitterW = (Math.random() - 0.5) * spread * 0.05;
 
   return {
     label: best.label,
     broomX: SHEET.teeX,
-    broomY: Math.max(-2.35, Math.min(2.35, best.broomY + jitterY)),
+    broomY: Math.max(-2.55, Math.min(2.55, best.broomY + jitterY)),
     turnDir: best.turnDir,
     weightFactor: Math.max(0.17, Math.min(0.98, best.weightFactor + jitterW)),
     desiredSweep: best.sweepLevel,

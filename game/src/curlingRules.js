@@ -107,7 +107,8 @@ export function measureHouse(stones) {
       y: s.y,
       centerDist,
       edgeDist,
-      cmFromPin: Math.round(centerDist * 100),
+      // Official curling measure: distance from center pin to stone striking-band rim
+      cmFromPin: Math.round(edgeDist * 100),
     });
   }
 

@@ -100,7 +100,10 @@ export function drawSweepersCrew(ctx, view, stone, allStones, sweepController) {
 
   for (let i = 0; i < sides.length; i++) {
     const side = sides[i];
-    const baseLateral = peeledOff ? 1.15 : active ? 0.68 : 0.82;
+    // Directional sweep bias emphasizes inside or outside sweeper (visibly leaning in while partner eases)
+    const biasFocus = clamp(1 + side * (sweepController.lateralBias || 0) * 0.65, 0.35, 1.35);
+    const sweeperActive = active && biasFocus > 0.55;
+    const baseLateral = peeledOff ? 1.15 : sweeperActive ? 0.66 : 0.84;
     const stagger = peeledOff ? -0.35 : side === -1 ? 0.18 : 0.54;
     const pos = findSafeSweeperPosition(stone, allStones, ux, uy, px, py, side, baseLateral, stagger);
     if (!pos.visible) continue;
@@ -113,10 +116,10 @@ export function drawSweepersCrew(ctx, view, stone, allStones, sweepController) {
       : toScreenX(broomWx + (side === -1 ? -ux * 0.08 : ux * 0.08));
     const targetBy = peeledOff
       ? toScreenY(pos.wy + uy * 0.32 - py * side * 0.22)
-      : toScreenY(broomWy + (side === -1 ? -uy * 0.04 : uy * 0.04));
+      : toScreenY(broomWy + (side === -1 ? -uy * 0.04 : uy * 0.04) + py * side * (sweeperActive ? 0 : 0.12));
 
     const aimAngle = Math.atan2(targetBy - sy, targetBx - sx);
-    const stride = active ? Math.sin(phase * 0.45 + i * Math.PI) * 0.08 : 0;
+    const stride = sweeperActive ? Math.sin(phase * 0.45 + i * Math.PI) * 0.08 * biasFocus : 0;
 
     // 1. Striding curling shoes (dark gripper + pale slider sole) & grounded shadow
     ctx.save();
@@ -279,17 +282,18 @@ export function drawSweepersCrew(ctx, view, stone, allStones, sweepController) {
     ctx.restore();
   }
 
-  // Skip callout badge when actively sweeping
+  // Skip callout badge clamped dynamically to live viewport width
   if (!peeledOff && anySweeperDrawn && sweepController.callText) {
-    const cx = clamp(toScreenX(stone.x + 0.35), 100, 1180);
-    const cy = Math.max(view.sheetTop + 26, toScreenY(stone.y) - Math.max(40, scale * 1.15));
-    ctx.font = '800 12.5px "Trebuchet MS", sans-serif';
-    const tw = ctx.measureText(sweepController.callText).width + 20;
-    ctx.fillStyle = 'rgba(16, 33, 27, 0.94)';
-    ctx.fillRect(cx - tw * 0.5, cy - 12, tw, 24);
+    const viewW = view.canvasWidth || 1280;
+    ctx.font = '800 13.5px "Trebuchet MS", sans-serif';
+    const tw = ctx.measureText(sweepController.callText).width + 22;
+    const cx = clamp(toScreenX(stone.x + 0.35), tw * 0.5 + 16, viewW - tw * 0.5 - 16);
+    const cy = Math.max(view.sheetTop + 26, toScreenY(stone.y) - Math.max(42, scale * 1.12));
+    ctx.fillStyle = 'rgba(16, 33, 27, 0.95)';
+    ctx.fillRect(cx - tw * 0.5, cy - 13, tw, 26);
     ctx.strokeStyle = '#D4A13E';
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(cx - tw * 0.5, cy - 12, tw, 24);
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(cx - tw * 0.5, cy - 13, tw, 26);
     ctx.fillStyle = '#FEF08A';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

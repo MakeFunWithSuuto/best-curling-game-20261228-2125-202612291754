@@ -1,10 +1,9 @@
 // PEBBLELINE — Heritage Granite Curling entrypoint.
-// Bootstraps responsive high-DPI canvas, input controller, real-time game loop,
-// and deterministic ?shot= staging for genuine live screenshot capture.
+// Bootstraps responsive high-DPI canvas, input controller, real-time 60fps game loop,
+// and lazy-loaded ?shot= staging for genuine live screenshot capture.
 
 import { MatchController } from './matchController.js';
 import { InputController } from './inputController.js';
-import { stageScreenshotScene } from './screenshotScenes.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -28,7 +27,6 @@ function resizeCanvas() {
 resizeCanvas();
 window.addEventListener('resize', resizeCanvas);
 
-// Expose controller gently on window for automated Playwright verification
 window.__pebbleline = match;
 
 const params = new URLSearchParams(window.location.search);
@@ -45,9 +43,11 @@ function updateAriaStatus() {
 }
 
 if (shotName) {
-  stageScreenshotScene(shotName, match);
-  match.render(ctx, cssWidth, cssHeight);
-  updateAriaStatus();
+  import('./screenshotScenes.js').then(({ stageScreenshotScene }) => {
+    stageScreenshotScene(shotName, match);
+    match.render(ctx, cssWidth, cssHeight);
+    updateAriaStatus();
+  });
 } else {
   let prevTime = performance.now();
 

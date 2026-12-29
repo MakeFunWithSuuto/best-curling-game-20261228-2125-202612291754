@@ -1,5 +1,5 @@
-// Overhead Ailsa Craig granite stones, dual swept-vs-unswept trajectory preview,
-// continuous smooth motion ribbons (zero bead artifacts), and crisp unobstructed impact bursts.
+// Overhead Ailsa Craig granite stones, dual swept-vs-unswept trajectory preview
+// (showing sweeping bending around guards), cool ice-mist runner wake, and sharp collision bursts.
 
 import { SHEET, TEAM_RED, TEAM_INFO } from './rinkConfig.js';
 import { drawSweepersCrew } from './sweeperVisuals.js';
@@ -67,8 +67,9 @@ export class StoneVisualsRenderer {
 
     ctx.save();
 
-    // 1. Secondary "SWEPT LINE" curve demonstrating how sweeping straightens & extends carry
-    if (preview && preview.sweptPoints && preview.sweptPoints.length > 2 && !preview.firstHit) {
+    // 1. Secondary "SWEPT LINE" curve: ALWAYS drawn when available (even if unswept curve clips a guard!)
+    // so players immediately see how hard sweeping bends the line straighter & carries further.
+    if (preview && preview.sweptPoints && preview.sweptPoints.length > 2) {
       ctx.beginPath();
       for (let i = 0; i < preview.sweptPoints.length; i++) {
         const pt = preview.sweptPoints[i];
@@ -77,8 +78,8 @@ export class StoneVisualsRenderer {
         if (i === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       }
-      ctx.strokeStyle = 'rgba(14, 116, 174, 0.64)';
-      ctx.lineWidth = Math.max(2.4, scale * 0.046);
+      ctx.strokeStyle = 'rgba(12, 108, 168, 0.72)';
+      ctx.lineWidth = Math.max(2.6, scale * 0.046);
       ctx.setLineDash([5, 5]);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -87,25 +88,25 @@ export class StoneVisualsRenderer {
         const sex = toScreenX(preview.sweptEndX);
         const sey = toScreenY(preview.sweptEndY);
         ctx.beginPath();
-        ctx.arc(sex, sey, sr * 0.90, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(14, 116, 174, 0.14)';
+        ctx.arc(sex, sey, sr * 0.92, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(14, 116, 174, 0.16)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(14, 116, 174, 0.85)';
-        ctx.lineWidth = 2.0;
-        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#0284C7';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([5, 3]);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        if (Math.hypot(preview.sweptEndX - preview.endX, preview.sweptEndY - preview.endY) > 0.50) {
-          ctx.font = '800 10.5px "Trebuchet MS", sans-serif';
-          const tag = 'SWEPT LINE';
-          const tw = ctx.measureText(tag).width + 12;
-          const ly = sey > toScreenY(0.8) ? sey - sr - 14 : sey + sr + 14;
-          ctx.fillStyle = 'rgba(12, 36, 54, 0.92)';
-          ctx.fillRect(sex - tw * 0.5, ly - 9, tw, 18);
+        if (Math.hypot(preview.sweptEndX - preview.endX, preview.sweptEndY - preview.endY) > 0.45) {
+          ctx.font = '800 11px "Trebuchet MS", sans-serif';
+          const tag = 'IF SWEPT';
+          const tw = ctx.measureText(tag).width + 14;
+          const ly = sey > toScreenY(0.6) ? sey + sr + 14 : sey - sr - 14;
+          ctx.fillStyle = 'rgba(12, 36, 54, 0.94)';
+          ctx.fillRect(sex - tw * 0.5, ly - 9.5, tw, 19);
           ctx.strokeStyle = '#7DD3FC';
-          ctx.lineWidth = 1.2;
-          ctx.strokeRect(sex - tw * 0.5, ly - 9, tw, 18);
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(sex - tw * 0.5, ly - 9.5, tw, 19);
           ctx.fillStyle = '#E0F2FE';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -114,7 +115,7 @@ export class StoneVisualsRenderer {
       }
     }
 
-    // 2. Primary natural (unswept) curl curve + resting zone or short hit-and-roll direction vectors
+    // 2. Primary natural (unswept) curl curve + resting ring or concise contact vectors
     if (preview && preview.points.length > 1) {
       ctx.beginPath();
       for (let i = 0; i < preview.points.length; i++) {
@@ -125,12 +126,12 @@ export class StoneVisualsRenderer {
         else ctx.lineTo(sx, sy);
       }
       ctx.strokeStyle = 'rgba(16, 36, 58, 0.28)';
-      ctx.lineWidth = Math.max(4.0, scale * 0.085);
+      ctx.lineWidth = Math.max(4.2, scale * 0.082);
       ctx.setLineDash([9, 6]);
       ctx.stroke();
 
       ctx.strokeStyle = teamColor;
-      ctx.lineWidth = Math.max(2.3, scale * 0.046);
+      ctx.lineWidth = Math.max(2.5, scale * 0.046);
       ctx.setLineDash([9, 6]);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -145,7 +146,6 @@ export class StoneVisualsRenderer {
         ctx.lineWidth = 2.6;
         ctx.stroke();
 
-        // Concise initial deflection vectors (rewards curling intuition without spoiling full roll)
         const drawShortVec = (pts, color, dashed) => {
           if (!pts || pts.length < 2) return;
           const cap = Math.min(pts.length, 4);
@@ -171,16 +171,32 @@ export class StoneVisualsRenderer {
         ctx.arc(ex, ey, sr, 0, Math.PI * 2);
         ctx.fillStyle = activeTeam === TEAM_RED ? 'rgba(216, 42, 42, 0.20)' : 'rgba(234, 166, 20, 0.22)';
         ctx.fill();
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.3;
         ctx.strokeStyle = teamColor;
         ctx.stroke();
+
+        if (preview.sweptInPlay && Math.hypot(preview.sweptEndX - preview.endX, preview.sweptEndY - preview.endY) > 0.55) {
+          ctx.font = '800 10.5px "Trebuchet MS", sans-serif';
+          const nTag = 'UNSWEPT';
+          const tw = ctx.measureText(nTag).width + 12;
+          const ny = ey + sr + 14;
+          ctx.fillStyle = 'rgba(42, 16, 16, 0.90)';
+          ctx.fillRect(ex - tw * 0.5, ny - 9, tw, 18);
+          ctx.strokeStyle = teamColor;
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(ex - tw * 0.5, ny - 9, tw, 18);
+          ctx.fillStyle = '#FECACA';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(nTag, ex, ny + 0.5);
+        }
       }
     }
 
     // 3. Skip's broom target marker on ice
     const bx = toScreenX(aimState.broomX);
     const by = toScreenY(aimState.broomY);
-    const headLen = Math.max(15, scale * 0.42);
+    const headLen = Math.max(15, scale * 0.40);
     ctx.strokeStyle = '#141E26';
     ctx.lineWidth = 5.5;
     ctx.lineCap = 'round';
@@ -203,40 +219,60 @@ export class StoneVisualsRenderer {
     ctx.lineTo(bx + headLen * 0.95, by - headLen * 0.55);
     ctx.stroke();
 
-    // 4. Ready granite stone & curl-spin indicator at the hack
+    // 4. Ready granite stone & curl-spin indicator at hack (or compact inset if zoomed into House!)
     const hx = toScreenX(SHEET.hackX);
     const hy = toScreenY(aimState.hackY || 0);
-    this.drawSingleStone(ctx, hx, hy, sr, activeTeam, aimState.turnDir > 0 ? 0.35 : -0.35, false, 0);
-
-    const spinR = sr * 1.62;
     const isCw = aimState.turnDir > 0;
-    ctx.strokeStyle = isCw ? '#0369A1' : '#B45309';
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    if (isCw) {
-      ctx.arc(hx, hy, spinR, -Math.PI * 0.65, Math.PI * 0.35, false);
+
+    if (hx >= 24) {
+      this.drawSingleStone(ctx, hx, hy, sr, activeTeam, isCw ? 0.35 : -0.35, false, 0);
+
+      const spinR = sr * 1.58;
+      ctx.strokeStyle = isCw ? '#0369A1' : '#B45309';
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      if (isCw) {
+        ctx.arc(hx, hy, spinR, -Math.PI * 0.65, Math.PI * 0.35, false);
+      } else {
+        ctx.arc(hx, hy, spinR, Math.PI * 0.65, -Math.PI * 0.35, true);
+      }
+      ctx.stroke();
+
+      const tipAngle = isCw ? Math.PI * 0.35 : -Math.PI * 0.35;
+      ctx.fillStyle = isCw ? '#0369A1' : '#B45309';
+      ctx.beginPath();
+      ctx.arc(hx + Math.cos(tipAngle) * spinR, hy + Math.sin(tipAngle) * spinR, 4.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = '800 12px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#0F2234';
+      ctx.textAlign = 'center';
+      ctx.fillText(isCw ? 'IN-TURN ↻' : 'OUT-TURN ↺', hx + 12, hy - spinR - 12);
     } else {
-      ctx.arc(hx, hy, spinR, Math.PI * 0.65, -Math.PI * 0.35, true);
+      // Compact turn/hack stance inset when aiming in CAM: HOUSE
+      const ix = 18;
+      const iy = view.sheetTop + 18;
+      ctx.fillStyle = 'rgba(16, 33, 27, 0.92)';
+      ctx.fillRect(ix, iy, 136, 46);
+      ctx.strokeStyle = '#D4A13E';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(ix, iy, 136, 46);
+      this.drawSingleStone(ctx, ix + 24, iy + 23, 13, activeTeam, isCw ? 0.4 : -0.4, false, 0);
+      ctx.fillStyle = '#FEF08A';
+      ctx.font = '800 11.5px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isCw ? 'IN-TURN ↻' : 'OUT-TURN ↺', ix + 46, iy + 16);
+      const hackLbl = aimState.hackY < -0.05 ? 'LEFT HACK' : aimState.hackY > 0.05 ? 'RIGHT HACK' : 'CENTER HACK';
+      ctx.fillStyle = '#B8D4CA';
+      ctx.font = '700 10px "Trebuchet MS", sans-serif';
+      ctx.fillText(hackLbl, ix + 46, iy + 32);
     }
-    ctx.stroke();
-
-    const tipAngle = isCw ? Math.PI * 0.35 : -Math.PI * 0.35;
-    const ax = hx + Math.cos(tipAngle) * spinR;
-    const ay = hy + Math.sin(tipAngle) * spinR;
-    ctx.fillStyle = isCw ? '#0369A1' : '#B45309';
-    ctx.beginPath();
-    ctx.arc(ax, ay, 4.4, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.font = '800 11px "Trebuchet MS", sans-serif';
-    ctx.fillStyle = '#0F2234';
-    ctx.textAlign = 'center';
-    ctx.fillText(isCw ? 'IN-TURN ↻' : 'OUT-TURN ↺', hx + 8, hy - spinR - 11);
 
     ctx.restore();
   }
 
-  // Draw stones & ONE continuous smooth motion ribbon per actively sliding stone (zero dotted beads!)
+  // Draw stones & a cool, subtle frosted ice-mist wake behind moving stones (no warm rocket tail!)
   drawStones(ctx, view, stones, activeStoneId, houseResult, isSliding = false) {
     const { scale, toScreenX, toScreenY } = view;
     const shotRockId = houseResult && houseResult.rankedStones.length > 0 ? houseResult.rankedStones[0].id : null;
@@ -248,14 +284,13 @@ export class StoneVisualsRenderer {
         const spd = Math.hypot(s.vx, s.vy);
         if (spd < 0.25) continue;
 
-        const maxPts = Math.min(s.trail.length, spd > 2.2 ? 16 : 24);
+        const maxPts = Math.min(s.trail.length, spd > 2.2 ? 15 : 22);
         const startIdx = s.trail.length - maxPts;
         const pFirst = s.trail[startIdx];
         const x0 = toScreenX(pFirst.x);
         const y0 = toScreenY(pFirst.y);
         const x1 = toScreenX(s.x);
         const y1 = toScreenY(s.y);
-        const info = TEAM_INFO[s.team] || TEAM_INFO[TEAM_RED];
 
         ctx.save();
         ctx.lineCap = 'round';
@@ -267,12 +302,13 @@ export class StoneVisualsRenderer {
         }
         ctx.lineTo(x1, y1);
 
+        // Cool frosted glacier-mist wake (matches real curling ice physics rather than warm exhaust)
         const grad = ctx.createLinearGradient(x0, y0, x1, y1);
-        grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        grad.addColorStop(0.55, spd > 2.0 ? info.glow : 'rgba(255, 255, 255, 0.22)');
-        grad.addColorStop(1, spd > 2.0 ? 'rgba(254, 240, 138, 0.65)' : 'rgba(255, 255, 255, 0.45)');
+        grad.addColorStop(0, 'rgba(220, 240, 252, 0)');
+        grad.addColorStop(0.6, spd > 2.0 ? 'rgba(186, 224, 246, 0.34)' : 'rgba(204, 232, 248, 0.22)');
+        grad.addColorStop(1, spd > 2.0 ? 'rgba(248, 253, 255, 0.56)' : 'rgba(244, 251, 255, 0.38)');
         ctx.strokeStyle = grad;
-        ctx.lineWidth = Math.max(4, scale * (spd > 2.0 ? 0.20 : 0.13));
+        ctx.lineWidth = Math.max(4, scale * (spd > 2.0 ? 0.19 : 0.12));
         ctx.stroke();
         ctx.restore();
       }
@@ -304,19 +340,17 @@ export class StoneVisualsRenderer {
       ctx.beginPath();
       ctx.arc(0, 0, r * 1.28, 0, Math.PI * 2);
       ctx.strokeStyle = '#FACC15';
-      ctx.lineWidth = Math.max(2.5, r * 0.16);
+      ctx.lineWidth = Math.max(2.6, r * 0.16);
       ctx.setLineDash([5, 3]);
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    // Grounded contact shadow on ice
     ctx.beginPath();
     ctx.arc(r * 0.14, r * 0.20, r * 1.04, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(10, 24, 40, 0.36)';
     ctx.fill();
 
-    // Ailsa Craig granite outer body
     const bodyGrad = ctx.createRadialGradient(-r * 0.30, -r * 0.32, r * 0.12, 0, 0, r);
     bodyGrad.addColorStop(0, '#AAB6C2');
     bodyGrad.addColorStop(0.62, '#5F6B76');
@@ -329,14 +363,12 @@ export class StoneVisualsRenderer {
     ctx.strokeStyle = '#161E26';
     ctx.stroke();
 
-    // Machined polished striking band
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(235, 244, 250, 0.50)';
     ctx.lineWidth = Math.max(1.5, r * 0.13);
     ctx.stroke();
 
-    // Team-colored cap ring
     const capGrad = ctx.createRadialGradient(-r * 0.24, -r * 0.24, r * 0.06, 0, 0, r * 0.67);
     capGrad.addColorStop(0, info.highlight);
     capGrad.addColorStop(0.62, info.primary);
@@ -349,7 +381,6 @@ export class StoneVisualsRenderer {
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.stroke();
 
-    // Rotating gooseneck curling handle
     ctx.rotate(angle);
     ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.44)';
@@ -366,7 +397,6 @@ export class StoneVisualsRenderer {
     ctx.lineTo(r * 0.46, 0);
     ctx.stroke();
 
-    // Brushed steel center bolt
     ctx.beginPath();
     ctx.arc(0, 0, Math.max(2.1, r * 0.18), 0, Math.PI * 2);
     ctx.fillStyle = '#F1F5F9';
@@ -375,7 +405,6 @@ export class StoneVisualsRenderer {
     ctx.lineWidth = 0.8;
     ctx.stroke();
 
-    // Crisp rim gleam on granite collision (never clouds over the stone's colors!)
     if (impactFlash > 0.08) {
       ctx.beginPath();
       ctx.arc(0, 0, r * 1.07, 0, Math.PI * 2);
@@ -395,7 +424,6 @@ export class StoneVisualsRenderer {
     const { scale, toScreenX, toScreenY } = view;
     ctx.save();
 
-    // Delicate frost chips from sweeping
     if (sweepController && sweepController.iceChips.length > 0) {
       for (let i = 0; i < sweepController.iceChips.length; i++) {
         const c = sweepController.iceChips[i];
@@ -407,7 +435,6 @@ export class StoneVisualsRenderer {
       }
     }
 
-    // Crisp hollow shockwave rings + directional radial impact rays (stones stay 100% legible!)
     for (let i = 0; i < this.impactRings.length; i++) {
       const r = this.impactRings[i];
       const alpha = Math.max(0, r.life / r.maxLife);
@@ -427,7 +454,6 @@ export class StoneVisualsRenderer {
       ctx.arc(sx, sy, radPx, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Sharp directional starburst ticks radiating from outer shockwave rim
       if (alpha > 0.30) {
         ctx.strokeStyle = `rgba(255, 250, 210, ${(alpha * 0.90).toFixed(3)})`;
         ctx.lineWidth = 2.0;
@@ -441,7 +467,6 @@ export class StoneVisualsRenderer {
       }
     }
 
-    // Sharp directional granite-clack sparks (crisp streaked shards, zero cloudy circles)
     ctx.lineCap = 'round';
     for (let i = 0; i < this.impactSparks.length; i++) {
       const s = this.impactSparks[i];

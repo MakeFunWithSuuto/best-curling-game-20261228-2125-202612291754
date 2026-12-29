@@ -1,17 +1,20 @@
-// Overhead curling rink renderer with Scottish heritage club architecture:
-// - Full-height tactical sheet framing & zero-void full-width House camera
-// - Fine micro-pebble ice surface with overhead skylight reflections & frost seams
-// - Smooth continuous wet-ice brush sheen ribbons & hairline granite glide arcs
-// - Official under-ice lines, crisp house rings, hack footholds, and brass calipers
+// Overhead curling ice-surface renderer:
+// - Full-height (~67% viewport) sheet framing & zero-void full-width House camera
+// - Smooth offscreen-interpolated frost seams & fine wet micro-pebble grain
+// - Photographic tapered wet-ice brush sheen ribbons (no ribbed tube or polka-dot artifacts)
+// - Official under-ice lines, crisp house rings, delivery hack footholds, and brass calipers
 
 import { SHEET } from './rinkConfig.js';
 import { PEBBLE_GRID_X, PEBBLE_GRID_Y } from './icePebbleMap.js';
+import { drawHallSurround, drawCedarSideboards, drawBoardPlaques } from './hallArchitecture.js';
 import { drawBrassCaliperMeasure } from './caliperMeasure.js';
 
 export class RinkRenderer {
   constructor() {
     this.pebbleCanvas = null;
     this.pebblePattern = null;
+    this.frostCanvas = null;
+    this.frostCtx = null;
   }
 
   ensurePebbleTexture() {
@@ -40,14 +43,22 @@ export class RinkRenderer {
     this.pebbleCanvas = c;
   }
 
+  ensureFrostCanvas() {
+    if (this.frostCanvas) return;
+    this.frostCanvas = document.createElement('canvas');
+    this.frostCanvas.width = PEBBLE_GRID_X;
+    this.frostCanvas.height = PEBBLE_GRID_Y;
+    this.frostCtx = this.frostCanvas.getContext('2d');
+  }
+
   // Compute screen transform:
-  // - 'full': fills ~62% of total viewport height (75% of rink arena) with huge readable stones
-  // - 'house': anchors far backboard cleanly to right margin so the sheet spans 100% width with zero void
+  // - 'full': active sheet + cedar frame fills ~67% of viewport height (huge stones & rings)
+  // - 'house': anchors far backboard cleanly to right margin so sheet fills 100% width with zero void
   computeViewport(canvasWidth, canvasHeight, cameraMode = 'full', focusX = SHEET.teeX) {
-    const topBar = 80;
-    const bottomBar = 74;
-    const padX = 16;
-    const padY = 10;
+    const topBar = 76;
+    const bottomBar = 68;
+    const padX = 14;
+    const padY = 6;
     const availW = Math.max(320, canvasWidth - padX * 2);
     const availH = Math.max(200, canvasHeight - topBar - bottomBar - padY * 2);
     const centerY = topBar + (canvasHeight - topBar - bottomBar) * 0.5;
@@ -56,18 +67,17 @@ export class RinkRenderer {
     let originX;
 
     if (cameraMode === 'house') {
-      // Scale to fill ~86% of rink arena height and anchor right edge cleanly at canvasWidth - padX
-      scale = availH / (SHEET.width + 0.58);
-      originX = canvasWidth - padX - 10 - SHEET.length * scale;
+      scale = availH / (SHEET.width + 0.46);
+      originX = canvasWidth - padX - 8 - SHEET.length * scale;
     } else if (cameraMode === 'follow') {
-      const span = 10.8;
+      const span = 10.4;
       const half = span * 0.5;
-      const cx = Math.max(half, Math.min(SHEET.length - half, focusX + 1.4));
-      scale = Math.min(availW / span, availH / (SHEET.width + 0.40));
+      const cx = Math.max(half, Math.min(SHEET.length - half, focusX + 1.3));
+      scale = Math.min(availW / span, availH / (SHEET.width + 0.34));
       originX = canvasWidth * 0.5 - cx * scale;
     } else {
       const scaleX = availW / SHEET.length;
-      const scaleY = availH / (SHEET.width + 0.36);
+      const scaleY = availH / (SHEET.width + 0.32);
       scale = Math.min(scaleX, scaleY);
       const sheetPxW = SHEET.length * scale;
       originX = (canvasWidth - sheetPxW) * 0.5;
@@ -80,6 +90,8 @@ export class RinkRenderer {
       centerY,
       topBar,
       bottomBar,
+      canvasWidth,
+      canvasHeight,
       sheetTop: centerY - sheetPxH * 0.5,
       sheetBottom: centerY + sheetPxH * 0.5,
       sheetLeft: originX,
@@ -95,42 +107,16 @@ export class RinkRenderer {
     this.ensurePebbleTexture();
     const { scale, toScreenX, toScreenY, sheetTop, sheetBottom } = view;
 
-    // 1. Multi-sheet Scottish curling hall surround
-    this.drawHallArchitecture(ctx, view, width, height, venue);
+    // 1. Multi-sheet hall surround & wood-grain cedar sideboards with brass corner hardware
+    drawHallSurround(ctx, view, width, height);
+    drawCedarSideboards(ctx, view, venue);
 
     const sx0 = toScreenX(0);
     const sx1 = toScreenX(SHEET.length);
     const sheetW = sx1 - sx0;
     const sheetH = sheetBottom - sheetTop;
 
-    // 2. Heritage cedar wooden sideboards & bumpers
-    const borderThick = Math.max(12, scale * 0.21);
-    ctx.save();
-    ctx.fillStyle = venue ? venue.woodTone : '#6B442A';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.50)';
-    ctx.shadowBlur = 16;
-    ctx.fillRect(
-      sx0 - borderThick,
-      sheetTop - borderThick,
-      sheetW + borderThick * 2,
-      sheetH + borderThick * 2
-    );
-    ctx.restore();
-
-    ctx.strokeStyle = '#B88952';
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(
-      sx0 - borderThick + 2,
-      sheetTop - borderThick + 2,
-      sheetW + borderThick * 2 - 4,
-      sheetH + borderThick * 2 - 4
-    );
-
-    ctx.strokeStyle = '#182127';
-    ctx.lineWidth = 3.5;
-    ctx.strokeRect(sx0 - 2, sheetTop - 2, sheetW + 4, sheetH + 4);
-
-    // 3. Main ice sheet
+    // 2. Clip to main flooded ice surface
     ctx.save();
     ctx.beginPath();
     ctx.rect(sx0, sheetTop, sheetW, sheetH);
@@ -139,15 +125,15 @@ export class RinkRenderer {
     const iceGrad = ctx.createLinearGradient(0, sheetTop, 0, sheetBottom);
     const tint = venue ? venue.iceTint : '#E6F3F9';
     iceGrad.addColorStop(0, '#D1E4EE');
-    iceGrad.addColorStop(0.10, tint);
+    iceGrad.addColorStop(0.09, tint);
     iceGrad.addColorStop(0.50, '#F5FBFE');
-    iceGrad.addColorStop(0.90, tint);
+    iceGrad.addColorStop(0.91, tint);
     iceGrad.addColorStop(1, '#CCE0EC');
     ctx.fillStyle = iceGrad;
     ctx.fillRect(sx0, sheetTop, sheetW, sheetH);
 
-    // Subtle overhead club skylight pools
-    const lampPositions = [2.6, 6.6, 10.6, 14.2];
+    // Overhead skylight reflection pools
+    const lampPositions = [2.4, 6.2, 10.0, 13.4];
     for (let i = 0; i < lampPositions.length; i++) {
       const lx = toScreenX(lampPositions[i]);
       const ly = toScreenY(0);
@@ -160,15 +146,15 @@ export class RinkRenderer {
       ctx.fillRect(lx - rad, sheetTop, rad * 2, sheetH);
     }
 
-    // Under-ice heritage crest
+    // Club watermark crest
     this.drawIceCrest(ctx, toScreenX((SHEET.nearHogX + SHEET.farHogX) * 0.5), toScreenY(0), scale, venue);
 
-    // 4. Official lines, house rings & hack
+    // 3. Official lines, house rings & hack
     this.drawSheetLines(ctx, view, rulesContext);
     this.drawHouseRings(ctx, view);
-    this.drawHack(ctx, view);
+    this.drawHack(ctx, view, rulesContext ? rulesContext.hackY : 0);
 
-    // 5. Fine micro-pebble grain
+    // 4. Fine wet micro-pebble grain
     if (this.pebbleCanvas) {
       if (!this.pebblePattern) {
         this.pebblePattern = ctx.createPattern(this.pebbleCanvas, 'repeat');
@@ -177,164 +163,36 @@ export class RinkRenderer {
       ctx.fillRect(sx0, sheetTop, sheetW, sheetH);
     }
 
-    // 6. Living Pebble Ice: frost seams, continuous runner arcs & wet-ice brush sheen
+    // 5. Smooth offscreen frost seams + hairline stone runner arcs + tapered wet-ice brush sheen
     if (pebbleMap) {
       this.drawFrostAndPolishLayer(ctx, view, pebbleMap, Boolean(rulesContext && rulesContext.showIceMap));
     }
 
-    // 7. Inner sideboard shadow bevel
+    // 6. Subtle sideboard bevel shadow
     const edgeTop = ctx.createLinearGradient(0, sheetTop, 0, sheetTop + 14);
-    edgeTop.addColorStop(0, 'rgba(16, 36, 56, 0.25)');
+    edgeTop.addColorStop(0, 'rgba(16, 36, 56, 0.24)');
     edgeTop.addColorStop(1, 'rgba(16, 36, 56, 0)');
     ctx.fillStyle = edgeTop;
     ctx.fillRect(sx0, sheetTop, sheetW, 14);
 
     const edgeBot = ctx.createLinearGradient(0, sheetBottom - 14, 0, sheetBottom);
     edgeBot.addColorStop(0, 'rgba(16, 36, 56, 0)');
-    edgeBot.addColorStop(1, 'rgba(16, 36, 56, 0.25)');
+    edgeBot.addColorStop(1, 'rgba(16, 36, 56, 0.24)');
     ctx.fillStyle = edgeBot;
     ctx.fillRect(sx0, sheetBottom - 14, sheetW, 14);
 
     ctx.restore();
 
-    this.drawBoardPlaques(ctx, view, venue, rulesContext);
-  }
-
-  drawHallArchitecture(ctx, view, width, height) {
-    const { topBar, bottomBar, sheetTop, sheetBottom, scale, toScreenX } = view;
-    const playH = height - topBar - bottomBar;
-
-    ctx.save();
-    const hallGrad = ctx.createLinearGradient(0, topBar, 0, height - bottomBar);
-    hallGrad.addColorStop(0, '#18242B');
-    hallGrad.addColorStop(0.5, '#1D2B33');
-    hallGrad.addColorStop(1, '#141E24');
-    ctx.fillStyle = hallGrad;
-    ctx.fillRect(0, topBar, width, playH);
-
-    // Subtle timber roof-truss shadows
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
-    for (let x = 90; x < width; x += 260) {
-      ctx.fillRect(x, topBar, 38, playH);
-    }
-
-    const topSpace = sheetTop - topBar;
-    const botSpace = height - bottomBar - sheetBottom;
-    const boardSpanLeft = Math.max(0, toScreenX(0) - 18);
-    const boardSpanRight = Math.min(width, toScreenX(SHEET.length) + 18);
-    const spanW = Math.max(0, boardSpanRight - boardSpanLeft);
-
-    if (topSpace > 20) {
-      const adjH = Math.max(10, topSpace - 20);
-      const adjGrad = ctx.createLinearGradient(0, topBar, 0, topBar + adjH);
-      adjGrad.addColorStop(0, '#2B4250');
-      adjGrad.addColorStop(1, '#395566');
-      ctx.fillStyle = adjGrad;
-      ctx.fillRect(boardSpanLeft, topBar, spanW, adjH);
-
-      const adjHouseX = toScreenX(SHEET.teeX);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(boardSpanLeft, topBar, spanW, adjH);
-      ctx.clip();
-      ctx.beginPath();
-      ctx.arc(adjHouseX, topBar - scale * 1.15, SHEET.houseRadii.twelve * scale, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(27, 77, 137, 0.24)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(adjHouseX, topBar - scale * 1.15, SHEET.houseRadii.eight * scale, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(240, 248, 255, 0.14)';
-      ctx.fill();
-      ctx.fillStyle = 'rgba(196, 43, 38, 0.22)';
-      ctx.fillRect(toScreenX(SHEET.nearHogX) - 3, topBar, 6, adjH);
-      ctx.fillRect(toScreenX(SHEET.farHogX) - 3, topBar, 6, adjH);
-      ctx.restore();
-
-      ctx.fillStyle = '#4B3221';
-      ctx.fillRect(boardSpanLeft, topBar + adjH, spanW, 5);
-      ctx.fillStyle = '#8F633C';
-      ctx.fillRect(boardSpanLeft, topBar + adjH + 1, spanW, 1.4);
-
-      if (adjH >= 16) {
-        ctx.fillStyle = 'rgba(226, 238, 248, 0.44)';
-        ctx.font = '700 10px "Trebuchet MS", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('SHEET A', Math.max(20, boardSpanLeft + 10), topBar + adjH * 0.5);
-      }
-    }
-
-    if (botSpace > 20) {
-      const startY = sheetBottom + 17;
-      const adjH = Math.max(10, height - bottomBar - startY);
-      const adjGrad = ctx.createLinearGradient(0, startY, 0, height - bottomBar);
-      adjGrad.addColorStop(0, '#365060');
-      adjGrad.addColorStop(1, '#263B47');
-      ctx.fillStyle = adjGrad;
-      ctx.fillRect(boardSpanLeft, startY, spanW, adjH);
-
-      const adjHouseX = toScreenX(SHEET.teeX);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(boardSpanLeft, startY, spanW, adjH);
-      ctx.clip();
-      ctx.beginPath();
-      ctx.arc(adjHouseX, height - bottomBar + scale * 1.15, SHEET.houseRadii.twelve * scale, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(27, 77, 137, 0.24)';
-      ctx.fill();
-      ctx.fillStyle = 'rgba(196, 43, 38, 0.22)';
-      ctx.fillRect(toScreenX(SHEET.nearHogX) - 3, startY, 6, adjH);
-      ctx.fillRect(toScreenX(SHEET.farHogX) - 3, startY, 6, adjH);
-      ctx.restore();
-
-      ctx.fillStyle = '#4B3221';
-      ctx.fillRect(boardSpanLeft, startY - 3, spanW, 5);
-      ctx.fillStyle = '#8F633C';
-      ctx.fillRect(boardSpanLeft, startY - 2, spanW, 1.4);
-
-      if (adjH >= 16) {
-        ctx.fillStyle = 'rgba(226, 238, 248, 0.44)';
-        ctx.font = '700 10px "Trebuchet MS", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('SHEET C', Math.max(20, boardSpanLeft + 10), startY + adjH * 0.5);
-      }
-
-      const cradleW = 148;
-      const cradleX = boardSpanRight - cradleW - 10;
-      const cradleY = startY + Math.max(3, (adjH - 20) * 0.5);
-      if (adjH >= 22) {
-        ctx.fillStyle = 'rgba(16, 28, 24, 0.85)';
-        ctx.fillRect(cradleX, cradleY, cradleW, 20);
-        ctx.strokeStyle = 'rgba(212, 161, 62, 0.45)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(cradleX, cradleY, cradleW, 20);
-        for (let i = 0; i < 4; i++) {
-          ctx.beginPath();
-          ctx.arc(cradleX + 16 + i * 18, cradleY + 10, 6.2, 0, Math.PI * 2);
-          ctx.fillStyle = '#64748B';
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(cradleX + 16 + i * 18, cradleY + 10, 3.4, 0, Math.PI * 2);
-          ctx.fillStyle = i < 2 ? '#D82A2A' : '#EAA614';
-          ctx.fill();
-        }
-        ctx.fillStyle = '#B8D0C7';
-        ctx.font = '700 9px "Trebuchet MS", sans-serif';
-        ctx.fillText('GRANITE', cradleX + 88, cradleY + 10.5);
-      }
-    }
-
-    ctx.restore();
+    drawBoardPlaques(ctx, view, width, venue, rulesContext);
   }
 
   drawIceCrest(ctx, cx, cy, scale, venue) {
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.globalAlpha = 0.10;
+    ctx.globalAlpha = 0.095;
     ctx.strokeStyle = '#184B8A';
     ctx.fillStyle = '#184B8A';
-    ctx.lineWidth = Math.max(1.6, scale * 0.042);
+    ctx.lineWidth = Math.max(1.6, scale * 0.04);
 
     const r = scale * 1.15;
     ctx.beginPath();
@@ -345,7 +203,7 @@ export class RinkRenderer {
     ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.lineWidth = Math.max(2.2, scale * 0.056);
+    ctx.lineWidth = Math.max(2.2, scale * 0.055);
     ctx.beginPath();
     ctx.moveTo(-r * 0.44, -r * 0.44);
     ctx.lineTo(r * 0.44, r * 0.44);
@@ -353,12 +211,12 @@ export class RinkRenderer {
     ctx.lineTo(-r * 0.44, r * 0.44);
     ctx.stroke();
 
-    ctx.font = `700 ${Math.max(12, Math.round(scale * 0.27))}px Georgia, serif`;
+    ctx.font = `700 ${Math.max(12, Math.round(scale * 0.26))}px Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const title = venue ? venue.name.toUpperCase() : 'PEBBLELINE CURLING CLUB';
     ctx.fillText(title, 0, -r * 1.24);
-    ctx.font = `600 ${Math.max(9.5, Math.round(scale * 0.18))}px "Trebuchet MS", sans-serif`;
+    ctx.font = `600 ${Math.max(10, Math.round(scale * 0.17))}px "Trebuchet MS", sans-serif`;
     ctx.fillText('PEBBLELINE • EST. 1884', 0, r * 1.22);
     ctx.restore();
   }
@@ -372,25 +230,25 @@ export class RinkRenderer {
       ctx.save();
       ctx.fillStyle = 'rgba(212, 161, 62, 0.075)';
       ctx.fillRect(fgzLeft, sheetTop, fgzRight - fgzLeft, sheetBottom - sheetTop);
-      ctx.font = `700 ${Math.max(11, Math.round(scale * 0.18))}px "Trebuchet MS", sans-serif`;
-      ctx.fillStyle = 'rgba(138, 92, 12, 0.72)';
+      ctx.font = `800 ${Math.max(11.5, Math.round(scale * 0.17))}px "Trebuchet MS", sans-serif`;
+      ctx.fillStyle = 'rgba(138, 92, 12, 0.74)';
       ctx.textAlign = 'center';
       ctx.fillText(
         'FREE GUARD ZONE',
         (fgzLeft + toScreenX(SHEET.teeX - SHEET.houseRadii.twelve)) * 0.5,
-        sheetTop + Math.max(16, scale * 0.28)
+        sheetTop + Math.max(17, scale * 0.27)
       );
       ctx.restore();
     }
 
     ctx.strokeStyle = 'rgba(24, 65, 114, 0.45)';
-    ctx.lineWidth = Math.max(1.6, scale * 0.026);
+    ctx.lineWidth = Math.max(1.6, scale * 0.025);
     ctx.beginPath();
-    ctx.moveTo(toScreenX(SHEET.hackX - 0.60), toScreenY(0));
-    ctx.lineTo(toScreenX(SHEET.backLineX + 0.60), toScreenY(0));
+    ctx.moveTo(toScreenX(SHEET.hackX - 0.58), toScreenY(0));
+    ctx.lineTo(toScreenX(SHEET.backLineX + 0.58), toScreenY(0));
     ctx.stroke();
 
-    const hogW = Math.max(5, scale * 0.105);
+    const hogW = Math.max(5.5, scale * 0.105);
     ctx.fillStyle = 'rgba(196, 40, 36, 0.76)';
     const nearHogX = toScreenX(SHEET.nearHogX);
     const farHogX = toScreenX(SHEET.farHogX);
@@ -398,15 +256,15 @@ export class RinkRenderer {
     ctx.fillRect(farHogX - hogW * 0.5, sheetTop, hogW, sheetBottom - sheetTop);
 
     ctx.save();
-    ctx.font = `700 ${Math.max(10.5, Math.round(scale * 0.17))}px "Trebuchet MS", sans-serif`;
-    ctx.fillStyle = 'rgba(155, 30, 26, 0.72)';
+    ctx.font = `800 ${Math.max(11, Math.round(scale * 0.165))}px "Trebuchet MS", sans-serif`;
+    ctx.fillStyle = 'rgba(155, 30, 26, 0.75)';
     ctx.textAlign = 'center';
     ctx.fillText('HOG', nearHogX, sheetBottom - 10);
     ctx.fillText('HOG', farHogX, sheetBottom - 10);
     ctx.restore();
 
     ctx.strokeStyle = 'rgba(20, 48, 82, 0.54)';
-    ctx.lineWidth = Math.max(1.6, scale * 0.028);
+    ctx.lineWidth = Math.max(1.6, scale * 0.027);
     const teeX = toScreenX(SHEET.teeX);
     const backX = toScreenX(SHEET.backLineX);
     ctx.beginPath();
@@ -417,10 +275,10 @@ export class RinkRenderer {
     ctx.stroke();
 
     ctx.save();
-    ctx.font = `700 ${Math.max(10, Math.round(scale * 0.16))}px "Trebuchet MS", sans-serif`;
-    ctx.fillStyle = 'rgba(20, 48, 82, 0.58)';
+    ctx.font = `800 ${Math.max(10.5, Math.round(scale * 0.155))}px "Trebuchet MS", sans-serif`;
+    ctx.fillStyle = 'rgba(20, 48, 82, 0.60)';
     ctx.textAlign = 'center';
-    ctx.fillText('BACK', backX + Math.max(16, scale * 0.30), sheetBottom - 10);
+    ctx.fillText('BACK', backX + Math.max(17, scale * 0.30), sheetBottom - 10);
     ctx.restore();
   }
 
@@ -433,7 +291,7 @@ export class RinkRenderer {
     ctx.arc(cx, cy, SHEET.houseRadii.twelve * scale, 0, Math.PI * 2);
     ctx.fillStyle = '#184B8A';
     ctx.fill();
-    ctx.lineWidth = Math.max(1.5, scale * 0.024);
+    ctx.lineWidth = Math.max(1.5, scale * 0.023);
     ctx.strokeStyle = 'rgba(12, 34, 64, 0.72)';
     ctx.stroke();
 
@@ -459,7 +317,6 @@ export class RinkRenderer {
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Subtle glossy overhead reflection over house paint
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, SHEET.houseRadii.twelve * scale, 0, Math.PI * 2);
@@ -493,65 +350,78 @@ export class RinkRenderer {
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(2.5, scale * 0.04), 0, Math.PI * 2);
+    ctx.arc(cx, cy, Math.max(2.6, scale * 0.04), 0, Math.PI * 2);
     ctx.fillStyle = '#184B8A';
     ctx.fill();
   }
 
-  drawHack(ctx, view) {
+  drawHack(ctx, view, activeHackY = 0) {
     const { scale, toScreenX, toScreenY } = view;
-    const hx = toScreenX(SHEET.hackX - 0.42);
+    const hx = toScreenX(SHEET.hackX - 0.40);
     const cy = toScreenY(0);
     const padW = Math.max(8, scale * 0.19);
     const padH = Math.max(6, scale * 0.14);
-    const offset = Math.max(9, scale * 0.24);
+    const offset = Math.max(10, scale * 0.26);
 
     ctx.save();
-    ctx.fillStyle = '#1E2730';
-    ctx.strokeStyle = '#D4A13E';
-    ctx.lineWidth = 1.4;
+    // Highlight left/right hack foothold when player shifts hack stance
+    const topSelected = activeHackY < -0.05;
+    const botSelected = activeHackY > 0.05;
+    ctx.fillStyle = topSelected ? '#334155' : '#1E2730';
+    ctx.strokeStyle = topSelected ? '#FEF08A' : '#D4A13E';
+    ctx.lineWidth = topSelected ? 2 : 1.4;
     ctx.fillRect(hx - padW * 0.5, cy - offset - padH * 0.5, padW, padH);
     ctx.strokeRect(hx - padW * 0.5, cy - offset - padH * 0.5, padW, padH);
+
+    ctx.fillStyle = botSelected ? '#334155' : '#1E2730';
+    ctx.strokeStyle = botSelected ? '#FEF08A' : '#D4A13E';
+    ctx.lineWidth = botSelected ? 2 : 1.4;
     ctx.fillRect(hx - padW * 0.5, cy + offset - padH * 0.5, padW, padH);
     ctx.strokeRect(hx - padW * 0.5, cy + offset - padH * 0.5, padW, padH);
     ctx.restore();
   }
 
+  // Smooth bilinearly-upscaled frost/polish map + continuous stone runner arcs + photographic wet-ice brush sheen
   drawFrostAndPolishLayer(ctx, view, pebbleMap, showIceMap = false) {
-    const { scale, toScreenX, toScreenY } = view;
-    const cellW = (SHEET.length / PEBBLE_GRID_X) * scale;
-    const cellH = (SHEET.width / PEBBLE_GRID_Y) * scale;
+    const { scale, toScreenX, toScreenY, sheetTop, sheetBottom } = view;
+    const sx0 = toScreenX(0);
+    const sheetW = toScreenX(SHEET.length) - sx0;
+    const sheetH = sheetBottom - sheetTop;
 
-    // 1. Subtle natural crystalline frost seams (amplified when Ice Map [I] is active)
-    ctx.save();
-    for (let gy = 0; gy < PEBBLE_GRID_Y; gy++) {
-      const wy = ((gy + 0.5) / PEBBLE_GRID_Y - 0.5) * SHEET.width;
-      const sy = toScreenY(wy) - cellH * 0.5;
-      for (let gx = 0; gx < PEBBLE_GRID_X; gx++) {
-        const idx = gy * PEBBLE_GRID_X + gx;
-        const frost = pebbleMap.frost[idx];
-        const polish = pebbleMap.polish[idx];
-        const wx = ((gx + 0.5) / PEBBLE_GRID_X) * SHEET.length;
-        const sx = toScreenX(wx) - cellW * 0.5;
-
-        if (frost > (showIceMap ? 0.24 : 0.40)) {
-          const alpha = showIceMap
-            ? Math.min(0.42, (frost - 0.20) * 0.58)
-            : Math.min(0.14, (frost - 0.40) * 0.26);
-          ctx.fillStyle = showIceMap
-            ? `rgba(148, 190, 224, ${alpha.toFixed(3)})`
-            : `rgba(184, 212, 232, ${alpha.toFixed(3)})`;
-          ctx.fillRect(sx, sy, cellW + 0.9, cellH + 0.9);
-        }
-        if (showIceMap && polish > 0.10) {
-          ctx.fillStyle = `rgba(170, 228, 252, ${Math.min(0.38, polish * 0.44).toFixed(3)})`;
-          ctx.fillRect(sx, sy, cellW + 0.9, cellH + 0.9);
-        }
+    // 1. Smooth offscreen frost seam texture (zero blocky grid cells!)
+    this.ensureFrostCanvas();
+    const img = this.frostCtx.createImageData(PEBBLE_GRID_X, PEBBLE_GRID_Y);
+    const data = img.data;
+    for (let i = 0; i < pebbleMap.frost.length; i++) {
+      const frost = pebbleMap.frost[i];
+      const polish = pebbleMap.polish[i];
+      const p4 = i * 4;
+      if (showIceMap && polish > 0.10) {
+        data[p4] = 156;
+        data[p4 + 1] = 222;
+        data[p4 + 2] = 250;
+        data[p4 + 3] = Math.min(115, Math.round(polish * 125));
+      } else if (frost > (showIceMap ? 0.24 : 0.40)) {
+        const a = showIceMap
+          ? Math.min(105, Math.round((frost - 0.20) * 140))
+          : Math.min(34, Math.round((frost - 0.40) * 62));
+        data[p4] = showIceMap ? 140 : 178;
+        data[p4 + 1] = showIceMap ? 186 : 208;
+        data[p4 + 2] = 228;
+        data[p4 + 3] = a;
+      } else {
+        data[p4 + 3] = 0;
       }
     }
+    this.frostCtx.putImageData(img, 0, 0);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(this.frostCanvas, sx0, sheetTop, sheetW, sheetH);
     ctx.restore();
 
-    // 2. Smooth continuous hairline stone runner ribbons (one path per shot — zero beads!)
+    // 2. Smooth continuous hairline stone runner ribbons
     if (pebbleMap.glideRibbons.length > 0) {
       ctx.save();
       ctx.lineCap = 'round';
@@ -562,7 +432,7 @@ export class RinkRenderer {
         const rib = pebbleMap.glideRibbons[r];
         if (rib.points.length < 2) continue;
         const age = Math.max(0, curShot - rib.shotId);
-        const fade = age === 0 ? 0.34 : Math.max(0.08, 0.22 - age * 0.04);
+        const fade = age === 0 ? 0.30 : Math.max(0.07, 0.20 - age * 0.04);
 
         ctx.beginPath();
         ctx.moveTo(toScreenX(rib.points[0].x), toScreenY(rib.points[0].y));
@@ -570,58 +440,77 @@ export class RinkRenderer {
           ctx.lineTo(toScreenX(rib.points[i].x), toScreenY(rib.points[i].y));
         }
         ctx.strokeStyle = `rgba(116, 160, 190, ${fade.toFixed(3)})`;
-        ctx.lineWidth = Math.max(1.2, scale * 0.036);
+        ctx.lineWidth = Math.max(1.1, scale * 0.032);
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    // 3. Natural continuous wet-ice brush sheen ribbons (ONE smooth path per sweep — ZERO zipper/centipede ribs!)
+    // 3. Photographic tapered wet-ice brush trail:
+    // Tapered polygon wash (feathered entry & exit, NO blunt cyan tube, NO regular transverse ribs!)
     if (pebbleMap.brushRibbons.length > 0) {
       ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
       const currentShot = pebbleMap.shotAge;
 
       for (let r = 0; r < pebbleMap.brushRibbons.length; r++) {
         const rib = pebbleMap.brushRibbons[r];
-        if (rib.points.length < 2) continue;
+        const pts = rib.points;
+        if (pts.length < 3) continue;
         const age = Math.max(0, currentShot - rib.shotId);
-        // Active shot gleams freshly; prior shots stay as subtle glazed ice lanes
-        const ageFade = age === 0 ? 1.0 : Math.max(0.14, 0.34 - age * 0.06);
-        const avgWidth = rib.points[Math.floor(rib.points.length * 0.5)].width * scale;
+        const ageFade = age === 0 ? 1.0 : Math.max(0.12, 0.28 - age * 0.05);
 
-        const traceRibbon = () => {
-          ctx.beginPath();
-          ctx.moveTo(toScreenX(rib.points[0].x), toScreenY(rib.points[0].y));
-          for (let i = 1; i < rib.points.length; i++) {
-            ctx.lineTo(toScreenX(rib.points[i].x), toScreenY(rib.points[i].y));
+        const buildTaperedBand = (widthMult) => {
+          const left = [];
+          const right = [];
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const prev = pts[Math.max(0, i - 1)];
+            const next = pts[Math.min(pts.length - 1, i + 1)];
+            const sx = toScreenX(p.x);
+            const sy = toScreenY(p.y);
+            const dx = toScreenX(next.x) - toScreenX(prev.x);
+            const dy = toScreenY(next.y) - toScreenY(prev.y);
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+
+            // Taper smoothly at entry (first 25%) and softly near broom head (last 8%)
+            const t = i / (pts.length - 1);
+            const taperIn = Math.min(1, t / 0.24);
+            const taperOut = Math.min(1, (1 - t) / 0.08 + 0.35);
+            const halfW = p.width * scale * widthMult * (0.28 + 0.72 * taperIn) * taperOut;
+
+            left.push({ x: sx + nx * halfW, y: sy + ny * halfW });
+            right.push({ x: sx - nx * halfW, y: sy - ny * halfW });
           }
+
+          ctx.beginPath();
+          ctx.moveTo(left[0].x, left[0].y);
+          for (let i = 1; i < left.length; i++) ctx.lineTo(left[i].x, left[i].y);
+          for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+          ctx.closePath();
         };
 
-        // Layer A: Wide feathered glacial melt clarity tint (reveals deeper ice refraction)
-        traceRibbon();
-        ctx.strokeStyle = `rgba(104, 174, 216, ${(0.18 * ageFade).toFixed(3)})`;
-        ctx.lineWidth = Math.max(18, avgWidth * 1.38);
-        ctx.stroke();
+        // Pass A: Soft cool glacier melt refraction wash (feathered outer halo)
+        buildTaperedBand(0.76);
+        ctx.fillStyle = `rgba(110, 178, 218, ${(0.14 * ageFade).toFixed(3)})`;
+        ctx.fill();
 
-        // Layer B: Mid wet-ice polish corridor
-        traceRibbon();
-        ctx.strokeStyle = `rgba(72, 152, 204, ${(0.14 * ageFade).toFixed(3)})`;
-        ctx.lineWidth = Math.max(12, avgWidth * 0.92);
-        ctx.stroke();
+        // Pass B: Inner clarified wet-ice sheen
+        buildTaperedBand(0.48);
+        ctx.fillStyle = `rgba(68, 148, 198, ${(0.14 * ageFade).toFixed(3)})`;
+        ctx.fill();
 
-        // Layer C: Soft translucent overhead-light specular sheen (NOT opaque white!)
-        traceRibbon();
-        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.34 * ageFade).toFixed(3)})`;
-        ctx.lineWidth = Math.max(7, avgWidth * 0.48);
-        ctx.stroke();
+        // Pass C: Luminous translucent specular reflection (catches arena skylight)
+        buildTaperedBand(0.26);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.34 * ageFade).toFixed(3)})`;
+        ctx.fill();
 
-        // Layer D: Subtle, wide-spaced organic broom-buff scuff arcs (gives unmistakable tactile brush read)
-        const stepStride = age === 0 ? 3 : 5;
-        for (let i = 2; i < rib.points.length - 1; i += stepStride) {
-          const p0 = rib.points[i - 1];
-          const p1 = rib.points[i];
+        // Pass D: Subtle longitudinal & shallow-diagonal wet-broom polish fibers (organic, ZERO cross-ladder!)
+        ctx.lineCap = 'round';
+        for (let i = 3; i < pts.length - 2; i += 2) {
+          const p0 = pts[i - 2];
+          const p1 = pts[i + 1];
           const x0 = toScreenX(p0.x);
           const y0 = toScreenY(p0.y);
           const x1 = toScreenX(p1.x);
@@ -634,30 +523,25 @@ export class RinkRenderer {
           const px = -uy;
           const py = ux;
 
-          const seed = Math.sin((r * 97 + i) * 12.9898) * 43758.5453;
-          const j = seed - Math.floor(seed);
-          const halfSpan = avgWidth * (0.34 + j * 0.16);
-          const slant = (j - 0.5) * 10;
+          const h = Math.sin((r * 131 + i) * 19.371) * 43758.5453;
+          const j = h - Math.floor(h);
+          const h2 = Math.sin((r * 59 + i) * 73.119) * 19231.73;
+          const j2 = h2 - Math.floor(h2);
 
-          // Delicate translucent angled sheen wisp
-          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.30 * ageFade).toFixed(3)})`;
-          ctx.lineWidth = age === 0 ? 2.2 : 1.2;
-          ctx.beginPath();
-          ctx.moveTo(x1 - px * halfSpan - ux * slant, y1 - py * halfSpan - uy * slant);
-          ctx.quadraticCurveTo(
-            x1 + ux * (j > 0.5 ? 4 : -4),
-            y1 + uy * (j > 0.5 ? 4 : -4),
-            x1 + px * halfSpan + ux * slant,
-            y1 + py * halfSpan + uy * slant
-          );
-          ctx.stroke();
+          const lateralOff = (j - 0.5) * pts[i].width * scale * 0.72;
+          const diagTilt = (j2 - 0.5) * pts[i].width * scale * 0.38;
+          const mx = (x0 + x1) * 0.5 + px * lateralOff;
+          const my = (y0 + y1) * 0.5 + py * lateralOff;
+          const streakLen = Math.max(9, scale * (0.22 + j * 0.24));
 
-          // Companion soft cool-ice scuff whisper
-          ctx.strokeStyle = `rgba(48, 126, 176, ${(0.11 * ageFade).toFixed(3)})`;
-          ctx.lineWidth = age === 0 ? 1.3 : 0.8;
+          ctx.strokeStyle =
+            j2 > 0.35
+              ? `rgba(255, 255, 255, ${(0.28 * ageFade).toFixed(3)})`
+              : `rgba(42, 118, 166, ${(0.12 * ageFade).toFixed(3)})`;
+          ctx.lineWidth = age === 0 ? 1.5 + j * 0.9 : 1.0;
           ctx.beginPath();
-          ctx.moveTo(x1 - px * halfSpan * 0.78 - ux * (slant + 2), y1 - py * halfSpan * 0.78 - uy * (slant + 2));
-          ctx.lineTo(x1 + px * halfSpan * 0.78 + ux * (slant - 2), y1 + py * halfSpan * 0.78 + uy * (slant - 2));
+          ctx.moveTo(mx - ux * streakLen * 0.5 - px * diagTilt * 0.5, my - uy * streakLen * 0.5 - py * diagTilt * 0.5);
+          ctx.lineTo(mx + ux * streakLen * 0.5 + px * diagTilt * 0.5, my + uy * streakLen * 0.5 + py * diagTilt * 0.5);
           ctx.stroke();
         }
       }
@@ -665,43 +549,7 @@ export class RinkRenderer {
     }
   }
 
-  drawBoardPlaques(ctx, view, venue, rulesContext) {
-    const { toScreenX, sheetTop } = view;
-    const plaqueY = sheetTop - 9;
-
-    ctx.save();
-    ctx.font = '700 11px "Trebuchet MS", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    const drawTag = (x, label, accent = '#D4A13E') => {
-      const w = ctx.measureText(label).width + 18;
-      const clampedX = Math.max(w * 0.5 + 16, Math.min(1264 - w * 0.5, x));
-      ctx.fillStyle = '#14241E';
-      ctx.fillRect(clampedX - w * 0.5, plaqueY - 9, w, 18);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(clampedX - w * 0.5, plaqueY - 9, w, 18);
-      ctx.fillStyle = '#F7F3E9';
-      ctx.fillText(label, clampedX, plaqueY + 0.5);
-    };
-
-    if (venue) {
-      drawTag(toScreenX(4.1), `${venue.name.toUpperCase()} • ${venue.iceSpeedLabel}`);
-    }
-
-    if (rulesContext && rulesContext.fgzActive) {
-      drawTag(toScreenX(SHEET.farHogX + 1.3), `5-ROCK FGZ • SHOT ${rulesContext.shotInEnd}/5`, '#EFA915');
-    }
-
-    if (rulesContext && rulesContext.showIceMap) {
-      drawTag(toScreenX(SHEET.teeX), 'ICE MAP: POLISHED LANES & FROST SEAMS', '#7DD3FC');
-    }
-
-    ctx.restore();
-  }
-
-  drawMeasureCalipers(ctx, view, houseResult) {
-    drawBrassCaliperMeasure(ctx, view, houseResult);
+  drawMeasureCalipers(ctx, view, houseResult, allStones = []) {
+    drawBrassCaliperMeasure(ctx, view, houseResult, allStones);
   }
 }

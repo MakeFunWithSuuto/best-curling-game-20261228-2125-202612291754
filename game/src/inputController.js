@@ -1,7 +1,7 @@
 // Unified mouse and keyboard controller for PEBBLELINE:
-// - Mouse moves skip broom on the sheet, scrolls to fine-tune weight, right-clicks to flip turn
-// - Click or Space delivers the stone; scrubbing mouse or holding Space sweeps the ice live
-// - Full keyboard play: Up/Down aim, Q/E turn, 1-6 weight presets, Space deliver/sweep, A/D sweep steer
+// - Mouse moves skip broom on sheet, drags weight bar smoothly, scrolls to tune weight, right-clicks to flip turn
+// - Click or Space delivers faithfully at the exact calibrated preview weight (zero drift)
+// - Full keyboard play: Up/Down aim (protected from stationary click), Q/E turn, H hack angle, 1-6 weights, Space deliver/sweep, A/D steer
 
 import { SHEET, WEIGHT_PRESETS } from './rinkConfig.js';
 import { CLINIC_PUZZLES } from './shotClinicPuzzles.js';
@@ -13,7 +13,8 @@ export class InputController {
     this.keys = new Set();
     this.lastMouseX = 0;
     this.lastMouseY = 0;
-    this.pointerDownOnSheet = false;
+    this.pointerMovedSinceKeyAim = true;
+    this.draggingWeightBar = null;
     this.bindEvents();
   }
 
@@ -30,12 +31,19 @@ export class InputController {
       const pos = this.getCanvasCoords(e);
       const dx = pos.x - this.lastMouseX;
       const dy = pos.y - this.lastMouseY;
+      const moveDist = Math.hypot(dx, dy);
       this.lastMouseX = pos.x;
       this.lastMouseY = pos.y;
 
       const c = this.controller;
+
+      if (this.draggingWeightBar && c.phase === 'aim' && c.isHumanActive()) {
+        const frac = (pos.x - this.draggingWeightBar.x) / this.draggingWeightBar.w;
+        c.setWeight(frac);
+        return;
+      }
+
       if (c.phase === 'sliding' && c.isHumanActive()) {
-        const moveDist = Math.hypot(dx, dy);
         if (moveDist > 2.5) {
           const bias = Math.max(-1, Math.min(1, dy / 14));
           c.onSweepScrub(Math.min(0.45, moveDist * 0.018), bias);
@@ -43,11 +51,12 @@ export class InputController {
         return;
       }
 
-      if (c.phase === 'aim' && c.isHumanActive() && !c.overlay) {
+      if (c.phase === 'aim' && c.isHumanActive() && !c.overlay && moveDist > 1.5) {
+        this.pointerMovedSinceKeyAim = true;
         const view = c.lastView;
         if (view && pos.y > view.topBar && pos.y < this.canvas.clientHeight - view.bottomBar) {
           const wy = view.toWorldY(pos.y);
-          c.setBroomY(Math.max(-SHEET.halfWidth + 0.25, Math.min(SHEET.halfWidth - 0.25, wy)));
+          c.setBroomY(Math.max(-SHEET.halfWidth + 0.28, Math.min(SHEET.halfWidth - 0.28, wy)));
         }
       }
     });
@@ -69,19 +78,23 @@ export class InputController {
       // Check HUD / modal button hit first
       const hit = this.controller.hud.hitTest(pos.x, pos.y);
       if (hit) {
+        if (hit.id === 'weightBar') {
+          this.draggingWeightBar = hit.payload;
+        }
         this.controller.handleHudButton(hit, pos);
         return;
       }
 
-      // Click inside the sheet during aiming starts weight charge or delivers immediately
+      // Click inside the sheet during aiming delivers cleanly at the exact previewed weight
       const c = this.controller;
       if (c.phase === 'aim' && c.isHumanActive() && !c.overlay) {
         const view = c.lastView;
         if (view && pos.y > view.topBar && pos.y < this.canvas.clientHeight - view.bottomBar) {
-          const wy = view.toWorldY(pos.y);
-          c.setBroomY(Math.max(-SHEET.halfWidth + 0.25, Math.min(SHEET.halfWidth - 0.25, wy)));
-          this.pointerDownOnSheet = true;
-          c.beginChargeDelivery();
+          if (this.pointerMovedSinceKeyAim) {
+            const wy = view.toWorldY(pos.y);
+            c.setBroomY(Math.max(-SHEET.halfWidth + 0.28, Math.min(SHEET.halfWidth - 0.28, wy)));
+          }
+          c.deliverWithCurrentWeight();
         }
       } else if (c.phase === 'sliding' && c.isHumanActive()) {
         c.onSweepScrub(0.55, 0);
@@ -89,10 +102,7 @@ export class InputController {
     });
 
     window.addEventListener('pointerup', () => {
-      if (this.pointerDownOnSheet) {
-        this.pointerDownOnSheet = false;
-        this.controller.releaseChargeDelivery();
-      }
+      this.draggingWeightBar = null;
     });
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -103,7 +113,7 @@ export class InputController {
         const c = this.controller;
         if (c.phase === 'aim' && c.isHumanActive() && !c.overlay) {
           e.preventDefault();
-          const delta = e.deltaY < 0 ? 0.03 : -0.03;
+          const delta = e.deltaY < 0 ? 0.025 : -0.025;
           c.adjustWeight(delta);
         }
       },
@@ -144,6 +154,7 @@ export class InputController {
       } else if (c.phase === 'aim' && c.isHumanActive()) {
         if (e.code === 'KeyQ') c.setTurnDir(-1);
         else if (e.code === 'KeyE') c.setTurnDir(1);
+        else if (e.code === 'KeyH') c.cycleHackStance();
         else if (e.code === 'Space' || e.code === 'Enter') {
           e.preventDefault();
           if (!e.repeat) c.deliverWithCurrentWeight();
@@ -175,14 +186,15 @@ export class InputController {
       if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) dy -= 1;
       if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) dy += 1;
       if (dy !== 0) {
-        c.setBroomY(Math.max(-SHEET.halfWidth + 0.25, Math.min(SHEET.halfWidth - 0.25, c.aim.broomY + dy * dt * 1.9)));
+        this.pointerMovedSinceKeyAim = false;
+        c.setBroomY(Math.max(-SHEET.halfWidth + 0.28, Math.min(SHEET.halfWidth - 0.28, c.aim.broomY + dy * dt * 1.9)));
       }
 
       let dw = 0;
       if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) dw += 1;
       if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) dw -= 1;
       if (dw !== 0) {
-        c.adjustWeight(dw * dt * 0.45);
+        c.adjustWeight(dw * dt * 0.42);
       }
     }
   }

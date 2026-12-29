@@ -1,6 +1,6 @@
 // Core curling match state machine:
-// coordinates Quick Match, 6-Club Circuit, 12-Shot Tactical Clinic,
-// physics stepping, hit-stop & micro-shake feel, AI skip turns, and scoring.
+// coordinates Quick Match, 8-Club Circuit, 18-Shot Tactical Clinic,
+// 120Hz physics stepping, hit-stop & micro-shake feel, AI skip turns, and scoring.
 
 import {
   SHEET,
@@ -79,14 +79,10 @@ export class MatchController {
 
     this.aim = {
       broomX: SHEET.teeX,
-      broomY: -0.74,
+      broomY: -0.72,
       hackY: 0,
       turnDir: 1,
-      weightFactor: 0.36,
-      charging: false,
-      chargeWeight: 0.36,
-      chargeDir: 1,
-      chargeElapsed: 0,
+      weightFactor: 0.35,
     };
 
     this.preview = null;
@@ -188,9 +184,9 @@ export class MatchController {
 
     this.aim.broomX = SHEET.teeX;
     this.aim.broomY = puzzle.defaultAim.broomY;
+    this.aim.hackY = 0;
     this.aim.turnDir = puzzle.defaultAim.turnDir;
     this.aim.weightFactor = puzzle.defaultAim.weightFactor;
-    this.aim.charging = false;
     this.phase = 'aim';
     this.overlay = null;
     this.canResume = true;
@@ -218,7 +214,6 @@ export class MatchController {
   }
 
   prepareTurn() {
-    this.aim.charging = false;
     this.aim.broomX = SHEET.teeX;
     this.previewDirty = true;
     this.houseResult = measureHouse(this.stones);
@@ -266,7 +261,7 @@ export class MatchController {
   }
 
   setWeight(wf) {
-    this.aim.weightFactor = Math.max(0.18, Math.min(1.0, wf));
+    this.aim.weightFactor = Math.max(0.17, Math.min(1.0, wf));
     this.previewDirty = true;
   }
 
@@ -274,21 +269,12 @@ export class MatchController {
     this.setWeight(this.aim.weightFactor + delta);
   }
 
-  beginChargeDelivery() {
-    if (this.phase !== 'aim' || !this.isHumanActive()) return;
-    this.aim.charging = true;
-    this.aim.chargeElapsed = 0;
-    this.aim.chargeWeight = this.aim.weightFactor;
-    this.aim.chargeDir = 1;
-  }
-
-  releaseChargeDelivery() {
-    if (!this.aim.charging) return;
-    this.aim.charging = false;
-    // Quick click (<0.18s) uses the calibrated weight set by preset/scroll; holding sweeps power bar
-    const finalWeight = this.aim.chargeElapsed < 0.18 ? this.aim.weightFactor : this.aim.chargeWeight;
-    this.aim.weightFactor = finalWeight;
-    this.deliverStone(this.aim.broomX, this.aim.broomY, this.aim.turnDir, finalWeight);
+  cycleHackStance() {
+    if (this.aim.hackY < -0.05) this.aim.hackY = 0;
+    else if (this.aim.hackY > 0.05) this.aim.hackY = -0.28;
+    else this.aim.hackY = 0.28;
+    this.previewDirty = true;
+    this.audio.playUiTick();
   }
 
   deliverWithCurrentWeight() {
@@ -397,6 +383,9 @@ export class MatchController {
       case 'turnIn':
         this.setTurnDir(1);
         break;
+      case 'cycleHack':
+        this.cycleHackStance();
+        break;
       case 'preset':
         this.setWeight(hit.payload);
         break;
@@ -496,20 +485,6 @@ export class MatchController {
     if (this.hitStopTimer > 0) {
       this.hitStopTimer = Math.max(0, this.hitStopTimer - safeDt);
       return;
-    }
-
-    if (this.aim.charging && this.phase === 'aim') {
-      this.aim.chargeElapsed += safeDt;
-      if (this.aim.chargeElapsed >= 0.18) {
-        this.aim.chargeWeight += this.aim.chargeDir * safeDt * 0.72;
-        if (this.aim.chargeWeight >= 1.0) {
-          this.aim.chargeWeight = 1.0;
-          this.aim.chargeDir = -1;
-        } else if (this.aim.chargeWeight <= 0.18) {
-          this.aim.chargeWeight = 0.18;
-          this.aim.chargeDir = 1;
-        }
-      }
     }
 
     if (this.phase === 'aim' && this.previewDirty && !this.overlay) {
@@ -622,6 +597,7 @@ export class MatchController {
       fgzActive: this.mode !== 'clinic' && this.phase !== 'endSummary' && this.phase !== 'matchOver' && this.shotInEnd <= 5,
       shotInEnd: this.shotInEnd,
       showIceMap: this.showIceMap,
+      hackY: this.aim.hackY,
     });
 
     // 2. Aim broom & physics-matched dual curl trajectory preview
@@ -638,7 +614,7 @@ export class MatchController {
       this.overlay === 'endSummary' ||
       (this.phase !== 'sliding' && this.houseResult && this.houseResult.measureCall)
     ) {
-      this.rinkRenderer.drawMeasureCalipers(ctx, view, this.houseResult);
+      this.rinkRenderer.drawMeasureCalipers(ctx, view, this.houseResult, this.stones);
     }
 
     // 5. Two animated top-down sweepers with stone collision avoidance
@@ -681,6 +657,7 @@ export class MatchController {
       showIceMap: this.showIceMap,
       activeStoneTouched: Boolean(activeStone && activeStone.touchedOther),
       hogSplitSec: this.preview ? this.preview.hogSplitSec : null,
+      sweptLaneCount: this.pebbleMap ? this.pebbleMap.brushRibbons.length : 0,
       muted: this.audio.muted,
       isHumanActive: this.isHumanActive(),
       aim: this.aim,

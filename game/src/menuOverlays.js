@@ -30,7 +30,7 @@ export function drawGameOverlay(ctx, width, height, state, registerButton) {
   ctx.save();
   const isSideCard = state.overlay === 'endSummary' || state.overlay === 'clinicResult';
   ctx.fillStyle = isSideCard ? 'rgba(11, 20, 18, 0.08)' : 'rgba(10, 19, 16, 0.76)';
-  ctx.fillRect(0, 80, width, height - 154);
+  ctx.fillRect(0, 76, width, height - 144);
 
   if (state.overlay === 'title') {
     drawTitleModal(ctx, width, height, state, registerButton);
@@ -46,9 +46,9 @@ export function drawGameOverlay(ctx, width, height, state, registerButton) {
 
 function drawTitleModal(ctx, width, height, state, registerButton) {
   const mw = Math.min(880, width - 64);
-  const mh = Math.min(488, height - 190);
+  const mh = Math.min(488, height - 180);
   const mx = Math.round((width - mw) * 0.5);
-  const my = Math.round(80 + (height - 154 - mh) * 0.5);
+  const my = Math.round(76 + (height - 144 - mh) * 0.5);
 
   ctx.fillStyle = '#13241E';
   ctx.fillRect(mx, my, mw, mh);

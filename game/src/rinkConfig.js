@@ -30,24 +30,24 @@ export const TEAM_INFO = {
 };
 
 // Horizontal overhead sheet in meters.
-// Aspect 16.6 x 6.10 fills ~62% of total viewport height (75% of rink arena) so
-// granite stones (~34px dia), house rings, and wet-ice brush sheen pop even at 768x480.
+// Aspect 15.8 x 6.45 fills ~67% of total 800px viewport height so granite stones (~37px dia),
+// painted house rings, athletic sweepers, and wet-ice brush sheen pop even at 768x480.
 export const SHEET = {
-  length: 16.6,
-  width: 6.10,
-  halfWidth: 3.05,
-  hackX: 0.95,
-  nearHogX: 3.65,
-  farHogX: 9.55,
-  teeX: 13.40,
-  backLineX: 15.68,
-  farBoardX: 16.32,
-  stoneRadius: 0.225,
+  length: 15.8,
+  width: 6.45,
+  halfWidth: 3.225,
+  hackX: 0.90,
+  nearHogX: 3.45,
+  farHogX: 9.05,
+  teeX: 12.75,
+  backLineX: 14.95,
+  farBoardX: 15.55,
+  stoneRadius: 0.235,
   houseRadii: {
-    twelve: 2.28,
-    eight: 1.52,
-    four: 0.76,
-    button: 0.23,
+    twelve: 2.38,
+    eight: 1.58,
+    four: 0.79,
+    button: 0.24,
   },
 };
 
@@ -57,11 +57,11 @@ export const PHYSICS = {
   gravity: 9.81,
   minSpeed: 0.03,
   maxSpeed: 12.0,
-  minDeliverySpeed: 3.65,
-  maxDeliverySpeed: 7.25,
+  minDeliverySpeed: 3.55,
+  maxDeliverySpeed: 7.15,
   restitution: 0.91,
   stoneFrictionOnHit: 0.08,
-  curlBaseCoeff: 0.122,
+  curlBaseCoeff: 0.124,
   curlLowSpeedBoost: 0.30,
   spinDecay: 0.055,
   defaultSpinRate: 2.6,
@@ -75,10 +75,10 @@ export const PHYSICS = {
 
 // Calibrated weight presets mapped directly to physics delivery speeds.
 export const WEIGHT_PRESETS = [
-  { id: 'guard', label: 'GUARD', zone: 'FGZ', speedFactor: 0.20 },
-  { id: 'draw', label: 'DRAW', zone: 'TOP 8ft', speedFactor: 0.29 },
-  { id: 'tee', label: 'TEE', zone: 'BUTTON', speedFactor: 0.36 },
-  { id: 'hack', label: 'HACK', zone: 'BACK 12ft', speedFactor: 0.43 },
+  { id: 'guard', label: 'GUARD', zone: 'FGZ', speedFactor: 0.19 },
+  { id: 'draw', label: 'DRAW', zone: 'TOP 8ft', speedFactor: 0.28 },
+  { id: 'tee', label: 'TEE', zone: 'BUTTON', speedFactor: 0.35 },
+  { id: 'hack', label: 'HACK', zone: 'BACK 12ft', speedFactor: 0.42 },
   { id: 'hit', label: 'TAKEOUT', zone: 'CONTROL', speedFactor: 0.70 },
   { id: 'peel', label: 'PEEL', zone: 'POWER', speedFactor: 0.94 },
 ];
